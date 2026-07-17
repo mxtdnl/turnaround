@@ -1,0 +1,1563 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light" data-style="industrial">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Turnaround Board</title>
+<style>
+/* ================= TOKENS ================= */
+:root {
+  /* sage ramp */
+  --sage-50:#F6F8F3; --sage-100:#EDF1E7; --sage-200:#DCE3D2; --sage-300:#C2CDB2;
+  --sage-400:#9FAE8F; --sage-500:#7C9070; --sage-600:#617457; --sage-700:#4C5B44;
+  --sage-800:#3A4634; --sage-900:#262E22;
+  /* purple ramp */
+  --purple-50:#F5F2FA; --purple-100:#EAE3F4; --purple-200:#D4C7E8; --purple-300:#B5A0D6;
+  --purple-400:#977BC0; --purple-500:#7B5EA7; --purple-600:#634B87; --purple-700:#4D3A69;
+  --purple-800:#382B4D; --purple-900:#241C31;
+  /* semantics tuned to sage */
+  --ok:#557A3E; --warn:#B07C2E; --danger:#A5503E;
+  /* light surfaces (sage-warmed neutrals) */
+  --bg:#F2F4EE; --surface:#FAFBF7; --surface-2:#EDF0E7; --ink:#252B20;
+  --ink-2:#4E5747; --ink-3:#79816F; --rule:#CDD4C2; --rule-strong:#8F9A82;
+  --accent:var(--purple-500); --accent-ink:#FFFFFF;
+  --lamp-off:#CDD4C2;
+  --chart-cash:#4E8632; --chart-morale:#B07C2E; --chart-conf:#7B5EA7;
+  --ghost:#7B5EA7;
+  --seg-live:#7C9070; --seg-burnt:#D9DECF; --seg-now:#4C5B44;
+  /* register defaults (industrial) */
+  --font-display:"Arial Narrow","Helvetica Neue",Arial,sans-serif;
+  --font-body:system-ui,"Segoe UI",Helvetica,Arial,sans-serif;
+  --font-mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  --radius:0px; --radius-lg:2px; --track:0.08em; --case:uppercase;
+  --pace:180ms; --spring:cubic-bezier(.4,0,.2,1);
+  --gap:12px; --pad:16px;
+}
+[data-theme="dark"] {
+  --bg:#171A14; --surface:#1E221B; --surface-2:#252B20; --ink:#E8ECDF;
+  --ink-2:#B9C1AC; --ink-3:#828B74; --rule:#39412F; --rule-strong:#5A644C;
+  --accent:#9C7FD0; --accent-ink:#171A14;
+  --ok:#74A455; --warn:#BC8730; --danger:#C4705C;
+  --lamp-off:#39412F;
+  --chart-cash:#74A455; --chart-morale:#BC8730; --chart-conf:#9C7FD0;
+  --ghost:#9C7FD0;
+  --seg-live:#617457; --seg-burnt:#252B20; --seg-now:#9FAE8F;
+}
+[data-style="academic"] {
+  --font-display:"Iowan Old Style","Palatino Linotype",Palatino,Georgia,serif;
+  --font-body:Charter,"Bitstream Charter",Georgia,serif;
+  --radius:2px; --radius-lg:3px; --track:0.01em; --case:none;
+  --pace:240ms; --gap:16px; --pad:22px;
+}
+[data-style="playful"] {
+  --font-display:"Avenir Next","Trebuchet MS","Segoe UI",Verdana,sans-serif;
+  --font-body:"Avenir Next","Trebuchet MS","Segoe UI",Verdana,sans-serif;
+  --radius:10px; --radius-lg:16px; --track:0.02em; --case:none;
+  --pace:200ms; --spring:cubic-bezier(.34,1.4,.44,1);
+}
+
+/* ================= BASE ================= */
+* { box-sizing:border-box; margin:0; }
+html { color-scheme: light; }
+html[data-theme="dark"] { color-scheme: dark; }
+body {
+  background:var(--bg); color:var(--ink); font-family:var(--font-body);
+  font-size:16px; line-height:1.45; min-height:100vh;
+}
+button { font:inherit; color:inherit; cursor:pointer; }
+:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+.visually-hidden { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.mono { font-family:var(--font-mono); font-variant-numeric:tabular-nums; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation:none !important; transition:none !important; }
+}
+
+.wrap { max-width:1080px; margin:0 auto; padding:0 var(--pad) 48px; }
+
+/* ================= MASTHEAD ================= */
+header.masthead {
+  display:flex; align-items:baseline; gap:16px; flex-wrap:wrap;
+  padding:14px 0 10px; border-bottom:3px double var(--rule-strong);
+}
+.masthead h1 {
+  font-family:var(--font-display); text-transform:var(--case);
+  letter-spacing:var(--track); font-size:clamp(20px,3.4vw,28px); font-weight:700;
+}
+.masthead .wk { font-family:var(--font-mono); font-size:14px; color:var(--ink-2); }
+.masthead .spacer { flex:1; }
+.masthead .ctl { display:flex; gap:8px; align-items:center; }
+select.ctl-sel, button.ctl-btn {
+  background:var(--surface); border:1px solid var(--rule-strong); color:var(--ink);
+  border-radius:var(--radius); padding:4px 10px; font-size:13px;
+  font-family:var(--font-body);
+}
+button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
+
+/* ================= RUNWAY STRIP (signature) ================= */
+.runway { margin:18px 0 4px; }
+.runway .strip {
+  position:relative; display:grid; grid-template-columns:repeat(12,1fr);
+  gap:3px; height:34px;
+}
+.runway .seg {
+  background:var(--seg-live); border-radius:var(--radius);
+  position:relative; transition:background var(--pace) var(--spring);
+}
+.runway .seg::after {
+  content:attr(data-wk); position:absolute; inset:0; display:flex;
+  align-items:center; justify-content:center;
+  font-family:var(--font-mono); font-size:10px; color:var(--bg); opacity:.75;
+}
+.runway .seg.burnt { background:var(--seg-burnt); }
+.runway .seg.burnt::after { color:var(--ink-3); text-decoration:line-through; }
+.runway .seg.now { background:var(--seg-now); }
+.runway .seg.now::after { color:var(--bg); opacity:1; font-weight:700; }
+@keyframes lamp { 0%,100%{opacity:1} 50%{opacity:.55} }
+.runway .seg.now { animation:lamp 2.4s ease-in-out infinite; }
+.runway .ghost {
+  position:absolute; top:-4px; bottom:-4px; left:0; pointer-events:none;
+  border:2px dashed var(--ghost); border-radius:var(--radius);
+  background:repeating-linear-gradient(135deg, transparent 0 6px,
+    color-mix(in srgb, var(--ghost) 22%, transparent) 6px 9px);
+  transition:width var(--pace) var(--spring), opacity var(--pace);
+  opacity:0;
+}
+.runway .ghost.on { opacity:1; }
+.runway .caption {
+  display:flex; justify-content:space-between; margin-top:5px;
+  font-family:var(--font-mono); font-size:11.5px; color:var(--ink-3);
+  text-transform:uppercase; letter-spacing:.06em;
+}
+.runway .caption .proj { color:var(--ghost); }
+
+/* ================= SCREENS ================= */
+.screen { display:none; }
+.screen.on { display:block; }
+
+/* ---- start ---- */
+#start { max-width:640px; margin:40px auto 0; }
+#start .kicker { font-family:var(--font-mono); font-size:12px; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--accent); margin-bottom:10px; }
+#start h2 { font-family:var(--font-display); text-transform:var(--case);
+  letter-spacing:var(--track); font-size:clamp(26px,5vw,40px); line-height:1.1; }
+#start .brief { margin:18px 0 24px; color:var(--ink-2); }
+#start .brief p + p { margin-top:10px; }
+.startrow { display:flex; gap:14px; align-items:end; flex-wrap:wrap;
+  padding-top:18px; border-top:1px solid var(--rule); }
+.field label { display:block; font-family:var(--font-mono); font-size:11px;
+  text-transform:uppercase; letter-spacing:.1em; color:var(--ink-3); margin-bottom:4px; }
+.field input, .field select {
+  background:var(--surface); border:1px solid var(--rule-strong); color:var(--ink);
+  border-radius:var(--radius); padding:8px 10px; font-family:var(--font-mono);
+  font-size:15px; width:140px;
+}
+.btn-primary {
+  background:var(--accent); color:var(--accent-ink); border:none;
+  border-radius:var(--radius); padding:10px 22px; font-weight:700;
+  font-family:var(--font-display); text-transform:var(--case);
+  letter-spacing:var(--track); font-size:16px;
+  transition:transform var(--pace) var(--spring), opacity var(--pace);
+}
+.btn-primary:hover { opacity:.92; }
+.btn-primary:active { transform:translateY(1px); }
+.btn-primary:disabled { opacity:.4; cursor:not-allowed; }
+.btn-quiet {
+  background:none; border:1px solid var(--rule-strong); color:var(--ink-2);
+  border-radius:var(--radius); padding:9px 16px;
+}
+
+/* ---- game grid ---- */
+.board { display:grid; grid-template-columns:minmax(300px,5fr) minmax(320px,7fr);
+  gap:calc(var(--gap)*2); margin-top:16px; align-items:start; }
+@media (max-width:760px){ .board { grid-template-columns:1fr; } }
+
+/* briefing column */
+.panel-label { font-family:var(--font-mono); font-size:11px; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--ink-3); margin-bottom:8px;
+  display:flex; align-items:center; gap:8px; }
+.panel-label::after { content:""; flex:1; border-top:1px solid var(--rule); }
+.event-card {
+  border-left:3px solid var(--accent); background:var(--surface);
+  padding:12px 14px; border-radius:0 var(--radius-lg) var(--radius-lg) 0;
+}
+.event-card h3 { font-family:var(--font-display); text-transform:var(--case);
+  letter-spacing:var(--track); font-size:17px; margin-bottom:4px; }
+.event-card p { font-size:14.5px; color:var(--ink-2); }
+.event-card .resolves { font-family:var(--font-mono); font-size:10.5px;
+  color:var(--ink-3); text-transform:uppercase; letter-spacing:.08em; margin-top:8px; }
+.adviser { margin:14px 0 20px; padding:10px 0; border-top:1px solid var(--rule);
+  border-bottom:1px solid var(--rule); font-size:14px; color:var(--ink-2);
+  font-style:italic; }
+[data-style="industrial"] .adviser { font-style:normal; }
+.adviser b { color:var(--ink); font-style:normal; }
+
+/* instrument board */
+.gauges { display:grid; grid-template-columns:1fr 1fr; gap:1px;
+  background:var(--rule); border:1px solid var(--rule); }
+.gauge { background:var(--surface); padding:10px 12px; }
+.gauge.wide { grid-column:1 / -1; }
+.gauge .lbl { font-family:var(--font-mono); font-size:10.5px; letter-spacing:.1em;
+  text-transform:uppercase; color:var(--ink-3); display:flex; gap:6px; align-items:center; }
+.gauge .val { font-family:var(--font-mono); font-size:20px; font-variant-numeric:tabular-nums;
+  margin-top:2px; }
+.gauge .val small { font-size:12px; color:var(--ink-3); }
+.gauge .sub { font-family:var(--font-mono); font-size:11px; color:var(--ink-3); }
+.lamp { width:8px; height:8px; border-radius:50%; background:var(--lamp-off); flex:none; }
+.lamp.ok { background:var(--ok); } .lamp.warn { background:var(--warn); }
+.lamp.danger { background:var(--danger); }
+.meter { height:6px; background:var(--surface-2); margin-top:6px; position:relative;
+  border-radius:var(--radius); overflow:hidden; }
+.meter > i { position:absolute; inset:0 auto 0 0; background:var(--sage-500);
+  transition:width var(--pace) var(--spring); }
+.meter.conf > i { background:var(--chart-conf); }
+.meter.morale > i { background:var(--chart-morale); }
+.meter.pivot > i { background:var(--accent); }
+.delta-up { color:var(--ok); } .delta-down { color:var(--danger); }
+
+/* actions column */
+.slots { font-family:var(--font-mono); font-size:12px; color:var(--ink-2);
+  margin-bottom:8px; }
+.slots b { color:var(--accent); font-size:14px; }
+.commit-note { font-size:12.5px; color:var(--warn); font-family:var(--font-mono);
+  margin-bottom:8px; }
+.actions { display:flex; flex-direction:column; gap:6px; }
+.action {
+  display:grid; grid-template-columns:1fr auto; gap:2px 12px; text-align:left;
+  background:var(--surface); border:1px solid var(--rule); border-left:3px solid var(--rule-strong);
+  border-radius:var(--radius); padding:8px 12px;
+  transition:border-color var(--pace), background var(--pace), transform var(--pace) var(--spring);
+}
+.action:hover:not(:disabled) { border-color:var(--rule-strong); }
+.action[aria-pressed="true"] {
+  border-left-color:var(--accent); border-color:var(--accent);
+  background:color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+[data-style="playful"] .action[aria-pressed="true"] { transform:scale(1.012); }
+.action:disabled { opacity:.45; cursor:not-allowed; }
+.action .nm { font-weight:700; font-size:14.5px; grid-column:1; grid-row:1; }
+.action .fx { grid-column:2; grid-row:1 / span 2; align-self:center; text-align:right;
+  font-family:var(--font-mono); font-size:11px; color:var(--ink-3); white-space:pre-line; }
+.action .ds { font-size:12.5px; color:var(--ink-2); grid-column:1; grid-row:2; }
+.commitbar { display:flex; gap:10px; align-items:center; margin-top:14px; }
+.commitbar .hint { font-size:12.5px; color:var(--ink-3); }
+
+/* report */
+.report { margin-top:26px; border-top:3px double var(--rule-strong); padding-top:12px; }
+.report h3 { font-family:var(--font-display); text-transform:var(--case);
+  letter-spacing:var(--track); font-size:18px; margin-bottom:10px; }
+.rep-item { padding:8px 0; border-bottom:1px solid var(--rule); }
+.rep-item .nm { font-weight:700; font-size:14px; }
+.rep-item .narr { font-size:14px; color:var(--ink-2); margin-top:2px; }
+.rep-item .fx { font-family:var(--font-mono); font-size:11.5px; color:var(--ink-3); margin-top:3px; }
+.rep-item.ev .nm::before { content:"EVENT — "; color:var(--accent);
+  font-family:var(--font-mono); font-size:11px; letter-spacing:.1em; }
+.flowline { display:flex; flex-wrap:wrap; gap:4px 18px; padding:10px 0;
+  font-family:var(--font-mono); font-size:12.5px; color:var(--ink-2); }
+.flowline b { font-weight:400; color:var(--ink-3); font-size:10.5px;
+  text-transform:uppercase; letter-spacing:.08em; display:block; }
+.next-row { margin-top:14px; display:flex; gap:10px; }
+
+/* charts */
+.charts { display:grid; grid-template-columns:repeat(3,1fr); gap:calc(var(--gap)*2);
+  margin-top:30px; }
+@media (max-width:760px){ .charts { grid-template-columns:1fr; } }
+.chart h4 { font-family:var(--font-mono); font-size:11px; letter-spacing:.12em;
+  text-transform:uppercase; color:var(--ink-3); margin-bottom:6px; }
+.chart .cbox { height:110px; position:relative; }
+.chart canvas { position:absolute; inset:0; width:100%; height:100%; }
+.chart .readout { font-family:var(--font-mono); font-size:11px; color:var(--ink-2);
+  height:16px; margin-top:3px; }
+
+/* ---- dialog / end ---- */
+.overlay { position:fixed; inset:0; background:color-mix(in srgb, var(--ink) 45%, transparent);
+  display:none; align-items:center; justify-content:center; padding:20px; z-index:50; }
+.overlay.on { display:flex; }
+.dialog { background:var(--surface); border:1px solid var(--rule-strong);
+  border-top:4px solid var(--accent); border-radius:var(--radius-lg);
+  max-width:480px; padding:22px; }
+.dialog h3 { font-family:var(--font-display); text-transform:var(--case);
+  letter-spacing:var(--track); font-size:20px; margin-bottom:8px; }
+.dialog p { font-size:14.5px; color:var(--ink-2); margin-bottom:16px; }
+.dialog .row { display:flex; gap:10px; flex-wrap:wrap; }
+
+#end { max-width:680px; margin:30px auto 0; }
+#end .ending-k { font-family:var(--font-mono); font-size:12px; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--ink-3); }
+#end h2 { font-family:var(--font-display); text-transform:var(--case);
+  letter-spacing:var(--track); font-size:clamp(24px,4.5vw,36px); margin:4px 0 10px; }
+#end .narr { color:var(--ink-2); margin-bottom:22px; }
+.gradeboard { display:grid; grid-template-columns:auto 1fr; gap:24px; align-items:start;
+  border-top:3px double var(--rule-strong); border-bottom:1px solid var(--rule);
+  padding:18px 0; }
+@media (max-width:520px){ .gradeboard { grid-template-columns:1fr; } }
+.grade-letter { font-family:var(--font-display); font-size:96px; line-height:1;
+  font-weight:700; color:var(--accent); min-width:96px; text-align:center; }
+.scorelines { display:flex; flex-direction:column; gap:8px; }
+.scoreline { display:grid; grid-template-columns:150px 1fr 60px; gap:10px; align-items:center;
+  font-family:var(--font-mono); font-size:12px; }
+.scoreline .bar { height:8px; background:var(--surface-2); position:relative;
+  border-radius:var(--radius); overflow:hidden; }
+.scoreline .bar i { position:absolute; inset:0 auto 0 0; background:var(--sage-500); }
+.scoreline.total { font-weight:700; border-top:1px solid var(--rule); padding-top:8px; }
+.scoreline.total .bar i { background:var(--accent); }
+#end .row { display:flex; gap:10px; margin-top:22px; flex-wrap:wrap; }
+#end .seednote { font-family:var(--font-mono); font-size:11.5px; color:var(--ink-3);
+  margin-top:14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <h1>The Turnaround Board</h1>
+    <span class="wk mono" id="wk-indicator" aria-hidden="true"></span>
+    <span class="spacer"></span>
+    <div class="ctl">
+      <label class="visually-hidden" for="style-sel">Visual style</label>
+      <select class="ctl-sel" id="style-sel">
+        <option value="industrial">Industrial</option>
+        <option value="academic">Academic</option>
+        <option value="playful">Playful</option>
+      </select>
+      <button class="ctl-btn" id="theme-btn" aria-pressed="false">Dark mode</button>
+    </div>
+  </header>
+
+  <div class="runway" id="runway" hidden>
+    <div class="strip" id="runway-strip"></div>
+    <div class="caption">
+      <span id="runway-label">Runway</span>
+      <span class="proj" id="runway-proj" aria-live="off"></span>
+    </div>
+  </div>
+
+  <!-- ================= START ================= -->
+  <section class="screen on" id="start" aria-labelledby="start-h">
+    <div class="kicker">Board briefing · Monday, week one</div>
+    <h2 id="start-h">You have twelve weeks of cash. The board just gave you all of them.</h2>
+    <div class="brief">
+      <p>Hartwell &amp; Grey, 84 stores, £2.4M in the bank, losing money every week it trades.
+      The last CEO resigned by email. Creditors are circling; the staff have read the same
+      trade press you have. You are the incoming chief executive.</p>
+      <p>Each week you can carry <b>two management actions</b>. Cut costs and morale pays for it.
+      Sell assets and the market smells a fire sale. Ask for money and the asking costs you
+      credibility. Every lever pulls on another one.</p>
+      <p>Get the company to solvency by week twelve — or make it worth buying.</p>
+    </div>
+    <div class="startrow">
+      <div class="field">
+        <label for="seed-input">Run seed</label>
+        <input class="mono" id="seed-input" type="number" min="1" max="999999" inputmode="numeric">
+      </div>
+      <button class="btn-primary" id="start-btn">Take the job</button>
+    </div>
+  </section>
+
+  <!-- ================= GAME ================= -->
+  <section class="screen" id="game">
+    <div class="board">
+      <div class="col-brief">
+        <div class="panel-label">This week</div>
+        <div class="event-card" id="event-card">
+          <h3 id="event-name"></h3>
+          <p id="event-text"></p>
+          <div class="resolves">Resolves at week end</div>
+        </div>
+        <div class="adviser" id="adviser"></div>
+        <div class="panel-label">Instruments</div>
+        <div class="gauges" id="gauges"></div>
+      </div>
+      <div class="col-actions" id="action-col">
+        <div class="panel-label">Actions</div>
+        <div class="slots" id="slots-line"></div>
+        <div class="commit-note" id="commit-note" hidden></div>
+        <div class="actions" id="actions" role="group" aria-label="Weekly actions"></div>
+        <div class="commitbar">
+          <button class="btn-primary" id="commit-btn">Run week 1</button>
+          <span class="hint">Hover an action to preview its effect on the runway.</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="report" id="report" hidden aria-live="polite">
+      <h3 id="report-h" tabindex="-1"></h3>
+      <div id="report-body"></div>
+      <div class="flowline" id="flowline"></div>
+      <div class="next-row"><button class="btn-primary" id="next-btn">Begin week 2</button></div>
+    </div>
+
+    <div class="charts" id="charts" hidden>
+      <div class="chart"><h4>Cash £k</h4><div class="cbox"><canvas id="c-cash"></canvas></div><div class="readout" id="r-cash"></div></div>
+      <div class="chart"><h4>Morale</h4><div class="cbox"><canvas id="c-morale"></canvas></div><div class="readout" id="r-morale"></div></div>
+      <div class="chart"><h4>Creditor confidence</h4><div class="cbox"><canvas id="c-conf"></canvas></div><div class="readout" id="r-conf"></div></div>
+    </div>
+  </section>
+
+  <!-- ================= END ================= -->
+  <section class="screen" id="end">
+    <div class="ending-k" id="end-kicker"></div>
+    <h2 id="end-title"></h2>
+    <p class="narr" id="end-narr"></p>
+    <div class="gradeboard">
+      <div class="grade-letter" id="grade-letter" role="img"></div>
+      <div class="scorelines" id="scorelines"></div>
+    </div>
+    <div class="row">
+      <button class="btn-primary" id="again-btn">Run it again (new seed)</button>
+      <button class="btn-quiet" id="retry-btn"></button>
+      <button class="btn-quiet" id="copy-btn">Copy run log</button>
+    </div>
+    <div class="seednote" id="end-seed"></div>
+  </section>
+</div>
+
+<!-- acquisition offer -->
+<div class="overlay" id="acq-overlay" role="dialog" aria-modal="true" aria-labelledby="acq-h">
+  <div class="dialog">
+    <h3 id="acq-h">An offer for the company</h3>
+    <p id="acq-text"></p>
+    <div class="row">
+      <button class="btn-primary" id="acq-accept">Accept the offer</button>
+      <button class="btn-quiet" id="acq-decline">Decline and keep control</button>
+    </div>
+  </div>
+</div>
+
+<div class="visually-hidden" aria-live="polite" id="live"></div>
+<script>
+/* ============================================================
+   TURNAROUND BOARD — GAME ENGINE (pure logic, no DOM)
+   ============================================================ */
+const ENGINE = (() => {
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+
+  const TUNE = {
+    startCash: 2400000,
+    baseBurn: 220000,
+    burnFloor: 90000,
+    baseRevenue: 180000,
+    // Creditor repayment schedule: weekly cash out to creditors.
+    // Low confidence -> creditors squeeze harder.
+    debtBase: 140000,
+    debtConfPivot: 58,      // confidence at which debt service == debtBase
+    debtConfSlope: 2600,    // £ per point of confidence below pivot
+    debtMin: 35000,
+    debtMax: 230000,
+    revErosion: 0.948,      // weekly revenueIndex decay if no revenue action taken
+    moraleDrift: -2,        // weekly morale drift if no morale-positive action
+    weeks: 12,
+  };
+
+  const ASSETS = [
+    { id: 'fleet',     name: 'Delivery fleet',      value: 320000 },
+    { id: 'warehouse', name: 'Midlands warehouse',  value: 640000 },
+    { id: 'lease',     name: 'Flagship lease',      value: 500000, revMult: 0.90 },
+    { id: 'brand',     name: 'Brand licence',       value: 380000 },
+  ];
+
+  /* ---------------- Event deck (16 cards) ---------------- */
+  const EVENTS = [
+    {
+      id: 'buyer_defects', name: 'Key account walks',
+      text: s => s.morale < 40
+        ? 'Your second-largest trade account moves to a competitor. Nobody on the floor fought to keep them.'
+        : 'Your second-largest trade account gives notice. The team salvages part of the volume.',
+      advis: 'Concentration risk, realised. Replace the volume or shrink to fit.',
+      apply(s) { const m = s.morale < 40 ? 0.88 : 0.93; s.revenueIndex *= m; return [`Revenue index ×${m}`]; },
+    },
+    {
+      id: 'expose', name: 'Journalist exposé',
+      text: s => s.creditorConfidence > 60
+        ? 'A trade paper runs a "troubled retailer" piece. Your creditors have seen the numbers; they shrug.'
+        : 'A trade paper runs a "troubled retailer" piece. Two suppliers phone their lawyers before noon.',
+      advis: 'You can’t sue your way out of a true story. Keep paying on time.',
+      apply(s) {
+        const d = s.creditorConfidence > 60 ? -2 : -7;
+        s.creditorConfidence = clamp(s.creditorConfidence + d, 0, 100);
+        return [`Creditor confidence ${d}`];
+      },
+    },
+    {
+      id: 'poached', name: 'Star manager poached',
+      text: s => s.morale >= 70
+        ? 'A rival tries to poach your best store manager. She turns them down flat — she believes in the plan.'
+        : 'A rival poaches your best store manager. Her team hears about it from her leaving card.',
+      advis: 'People follow momentum. Give them some.',
+      apply(s) {
+        if (s.morale >= 70) return ['She stays. No effect.'];
+        s.morale = clamp(s.morale - 6, 0, 100); return ['Morale −6'];
+      },
+    },
+    {
+      id: 'landlord', name: 'Landlord concession',
+      text: () => 'Three landlords, keen to avoid voids, agree a temporary rent reduction unprompted.',
+      advis: 'Take every free pound. There won’t be many.',
+      apply(s) { s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * 0.97); return ['Burn ×0.97']; },
+    },
+    {
+      id: 'rumour', name: 'Acquisition rumour',
+      text: () => 'A sector newsletter reports a mid-market fund "running the numbers" on you. Your phone starts ringing.',
+      advis: 'Buyers pay for stability. If you want this exit, look investable.',
+      apply(s) { s.acquisitionUnlocked = true; s.creditorConfidence = clamp(s.creditorConfidence + 3, 0, 100); return ['Acquisition window open early', 'Creditor confidence +3']; },
+    },
+    {
+      id: 'supplier_terms', name: 'Supplier tightens terms',
+      text: s => s.creditorConfidence < 30
+        ? 'Your largest supplier moves you to payment-in-advance. Others are watching.'
+        : 'Your largest supplier shortens payment terms "as a precaution".',
+      advis: 'Terms follow trust. This is what losing it costs per week.',
+      apply(s) { const m = s.creditorConfidence < 30 ? 1.07 : 1.04; s.baseBurn *= m; return [`Burn ×${m}`]; },
+    },
+    {
+      id: 'press_praise', name: 'Local press warms up',
+      text: () => 'A regional paper runs a sympathetic feature on the turnaround. Two stores report their best Saturday in months.',
+      advis: 'Goodwill is revenue you didn’t pay for. Bank it.',
+      apply(s) { s.morale = clamp(s.morale + 4, 0, 100); s.revenueIndex *= 1.02; return ['Morale +4', 'Revenue index ×1.02']; },
+    },
+    {
+      id: 'pos_failure', name: 'POS system failure',
+      text: s => s.morale < 40
+        ? 'The point-of-sale estate falls over on Saturday morning. Recovery is slow — nobody owns the problem any more.'
+        : 'The point-of-sale estate falls over on Saturday morning. The ops team scrambles it back by mid-afternoon.',
+      advis: 'Deferred maintenance always invoices you eventually.',
+      apply(s) { const c = s.morale < 40 ? 90000 : 60000; s.cash -= c; return [`One-off cost £${Math.round(c / 1000)}k`]; },
+    },
+    {
+      id: 'union', name: 'Union files a grievance',
+      text: s => s.recentDeepCuts
+        ? 'The union responds to the restructuring with a formal grievance and a leaflet campaign in three stores.'
+        : 'The union files a routine grievance over rota changes. It lands harder than it should.',
+      advis: 'They’re not wrong that people are scared. Address the fear, not the leaflet.',
+      apply(s) { const d = s.recentDeepCuts ? -6 : -2; s.morale = clamp(s.morale + d, 0, 100); return [`Morale ${d}`]; },
+    },
+    {
+      id: 'competitor_exit', name: 'Competitor closes nearby',
+      text: () => 'A rival chain shutters two stores in your best catchments. Their customers need somewhere to go.',
+      advis: 'Someone else’s administration is your footfall. Be ready for it.',
+      apply(s) { s.revenueIndex *= 1.05; return ['Revenue index ×1.05']; },
+    },
+    {
+      id: 'washout', name: 'Weather washout',
+      text: () => 'A fortnight of storms empties the high street. Stock sits; a burst gutter ruins a stockroom.',
+      advis: 'Uninsurable weeks happen. Plan for the ones you can’t plan for.',
+      apply(s) { s.revenueIndex *= 0.97; s.cash -= 40000; return ['Revenue index ×0.97', 'One-off cost £40k']; },
+    },
+    {
+      id: 'bank_review', name: 'Bank review meeting',
+      text: s => trailingTrendPositive(s)
+        ? 'Quarterly review with the bank. The trend line does the talking; the meeting runs short.'
+        : 'Quarterly review with the bank. Forty minutes on one slide: the cash line, going the wrong way.',
+      advis: 'Banks lend against trajectories, not stories.',
+      apply(s) {
+        const d = trailingTrendPositive(s) ? 5 : -5;
+        s.creditorConfidence = clamp(s.creditorConfidence + d, 0, 100);
+        return [`Creditor confidence ${d > 0 ? '+' : ''}${d}`];
+      },
+    },
+    {
+      id: 'supplier_insolvent', name: 'Key supplier fails',
+      text: () => 'A mid-sized supplier goes into administration owing you stock. Sourcing replacements costs time and margin.',
+      advis: 'Your supply chain is other people’s balance sheets.',
+      apply(s) { s.baseBurn *= 1.03; s.revenueIndex *= 0.97; return ['Burn ×1.03', 'Revenue index ×0.97']; },
+    },
+    {
+      id: 'viral', name: 'Product goes viral',
+      text: () => 'An own-brand line catches fire on social media. Stores sell through in days.',
+      advis: 'Luck is a tailwind, not a strategy. Restock and move.',
+      apply(s) { s.revenueIndex *= 1.06; s.morale = clamp(s.morale + 3, 0, 100); return ['Revenue index ×1.06', 'Morale +3']; },
+    },
+    {
+      id: 'lease_clause', name: 'Break clause found',
+      text: () => 'Legal finds an unexercised break clause on a loss-making unit. You exercise it the same day.',
+      advis: 'Read your own paperwork before someone else does.',
+      apply(s) { s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * 0.98); return ['Burn ×0.98']; },
+    },
+    {
+      id: 'payroll_error', name: 'Payroll error',
+      text: () => 'A payroll migration shorts three hundred store staff by a week. It’s fixed in days; the trust isn’t.',
+      advis: 'Never be late with wages. It’s the only promise everyone checks.',
+      apply(s) { s.morale = clamp(s.morale - 4, 0, 100); s.cash -= 25000; return ['Morale −4', 'One-off cost £25k']; },
+    },
+    {
+      id: 'quiet_week', name: 'A quiet week',
+      text: () => 'Nothing breaks. Nothing lands. The building holds its breath.',
+      advis: 'Quiet weeks are for building. Use it.',
+      apply() { return ['No effect']; },
+    },
+  ];
+
+  // "Cash trend positive": trailing-3-week operating flow is positive, OR the
+  // most recent week improved on the one before (creditors credit recovery,
+  // not just profit). Passive decline fails both tests every week.
+  function trailingTrendPositive(s) {
+    const h = s.opFlowHistory;
+    if (h.length < 1) return false;
+    const n = Math.min(3, h.length);
+    let sum = 0;
+    for (let i = h.length - n; i < h.length; i++) sum += h[i];
+    if (sum > 0) return true;
+    return h.length >= 2 && h[h.length - 1] > h[h.length - 2] + 1000;
+  }
+
+  /* ---------------- Actions ---------------- */
+  // exec quality scales the *benefit* magnitude of each action; costs stay fixed.
+  const ACTIONS = {
+    shallow_cuts: {
+      name: 'Trim overheads',
+      desc: 'Shallow cost cuts: freeze hiring, renegotiate contracts, trim discretionary spend.',
+      available: () => true,
+      apply(s, rng, exec, fx) {
+        const mult = 1 - 0.08 * exec;
+        s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * mult);
+        s.morale = clamp(s.morale - 4, 0, 100);
+        s.creditorConfidence = clamp(s.creditorConfidence + 3 * exec, 0, 100);
+        fx.push(`Burn ×${mult.toFixed(2)}`, 'Morale −4', `Creditor confidence +${(3 * exec).toFixed(1)}`);
+        return 'Overheads come down. So does the mood in the canteen.';
+      },
+    },
+    deep_restructure: {
+      name: 'Deep restructuring',
+      desc: 'Close loss-making stores and cut a management layer. Two-week commitment; the organisation will feel it.',
+      available: s => !s.deepUsed,
+      apply(s, rng, exec, fx) {
+        s.deepUsed = true;
+        // 2-week commitment: the launch week plus one continuation week
+        s.commitments.push({ id: 'deep_restructure', name: 'Deep restructuring', weeksLeft: 1 });
+        const mult = 1 - 0.25 * exec;
+        s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * mult);
+        s.morale = clamp(s.morale - 10, 0, 100);
+        s.revenueIndex *= 0.96;
+        s.recentDeepCuts = true;
+        fx.push(`Burn ×${mult.toFixed(2)}`, 'Morale −10 (more to come)', 'Revenue index ×0.96');
+        return 'The store closure list leaks before you announce it. The savings are real; so is the silence in the lifts.';
+      },
+      continueWeek(s, exec, fx) {
+        s.morale = clamp(s.morale - 8, 0, 100);
+        s.creditorConfidence = clamp(s.creditorConfidence + 8 * exec, 0, 100);
+        fx.push('Morale −8', `Creditor confidence +${(8 * exec).toFixed(1)}`);
+        return 'Restructuring completes. Creditors approve of the new shape. Your people are still counting the empty desks.';
+      },
+    },
+    sell_asset: {
+      name: 'Sell an asset',
+      desc: 'Sell one of the remaining assets for cash. Each sale after the first reads as a fire sale.',
+      available: s => s.assets.some(a => !a.sold),
+      apply(s, rng, exec, fx, params) {
+        const asset = s.assets.find(a => a.id === params.assetId && !a.sold);
+        if (!asset) { fx.push('No such asset available'); return 'Nothing to sell.'; }
+        asset.sold = true;
+        const price = Math.round(asset.value * (0.72 + 0.28 * exec));
+        s.cash += price;
+        s.oneOffIn += price;
+        s.morale = clamp(s.morale - 3, 0, 100);
+        s.assetsSoldCount++;
+        const confDelta = s.assetsSoldCount === 1 ? 2 : -4;
+        s.creditorConfidence = clamp(s.creditorConfidence + confDelta, 0, 100);
+        if (asset.revMult) s.revenueIndex *= asset.revMult;
+        fx.push(`Cash +£${Math.round(price / 1000)}k`, 'Morale −3',
+          `Creditor confidence ${confDelta > 0 ? '+' : ''}${confDelta}${s.assetsSoldCount > 1 ? ' (fire-sale signal)' : ''}`);
+        if (asset.revMult) fx.push(`Revenue index ×${asset.revMult}`);
+        return s.assetsSoldCount === 1
+          ? `${asset.name} sold for £${Math.round(price / 1000)}k. A clean disposal, well received.`
+          : `${asset.name} sold for £${Math.round(price / 1000)}k. The market notes you are selling the furniture.`;
+      },
+    },
+    renegotiate: {
+      name: 'Renegotiate with suppliers',
+      desc: 'Ask key suppliers for better terms. Asking costs credibility; succeeding rebuilds it. Chances improve with creditor confidence.',
+      available: s => s.renegotiateAttempts < 2,
+      apply(s, rng, exec, fx) {
+        s.renegotiateAttempts++;
+        const p = 0.35 + 0.006 * s.creditorConfidence;
+        s.creditorConfidence = clamp(s.creditorConfidence - 6, 0, 100);
+        fx.push('Creditor confidence −6 (the ask)');
+        if (rng() < p) {
+          const mult = 1 - 0.05 * exec;
+          s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * mult);
+          s.creditorConfidence = clamp(s.creditorConfidence + 10, 0, 100);
+          fx.push(`Burn ×${mult.toFixed(2)}`, 'Creditor confidence +10 (deal agreed)');
+          return 'Three of your five key suppliers agree revised terms. The ones who said yes now need you to survive.';
+        }
+        return 'The suppliers listen politely and concede nothing. The ask itself has been noticed.';
+      },
+    },
+    marketing: {
+      name: 'Marketing push',
+      desc: 'A £120k burst campaign. Lifts revenue immediately; the effect halves each week.',
+      available: () => true,
+      apply(s, rng, exec, fx) {
+        s.cash -= 120000;
+        s.morale = clamp(s.morale + 2, 0, 100);
+        const boost = 0.06 * exec * s.revenueIndex;
+        s.marketingBoost += boost;
+        fx.push('Cash −£120k', 'Morale +2', `Revenue index +${boost.toFixed(3)} (halves weekly)`);
+        return 'The campaign lands. Footfall responds. It will fade unless something real sits behind it.';
+      },
+    },
+    pivot: {
+      name: 'Initiate the pivot',
+      desc: 'Commit to the new trading model: smaller stores, own-brand focus, online fulfilment. £150k/week while active; completion transforms revenue.',
+      available: s => !s.pivotUsed,
+      apply(s, rng, exec, fx) {
+        s.pivotUsed = true;
+        s.pivotActive = true;
+        s.morale = clamp(s.morale + 6, 0, 100);
+        s.creditorConfidence = clamp(s.creditorConfidence - 8, 0, 100);
+        s.commitments.push({ id: 'pivot', name: 'Pivot programme', weeksLeft: Infinity });
+        fx.push('Morale +6 (a direction, at last)', 'Creditor confidence −8 (creditors hate ambition)');
+        return 'You announce the new model to the whole company at once. The room believes you. The bank does not, yet.';
+      },
+    },
+    town_hall: {
+      name: 'Hold a town hall',
+      desc: 'Face the whole company and take every question. Costs £20k in time and travel. Max 3 uses.',
+      available: s => s.townHallUses < 3,
+      apply(s, rng, exec, fx) {
+        s.townHallUses++;
+        s.cash -= 20000;
+        const gain = 9 * exec;
+        s.morale = clamp(s.morale + gain, 0, 100);
+        fx.push('Cash −£20k', `Morale +${gain.toFixed(1)}`);
+        return 'Ninety minutes of straight answers. People leave the hall walking faster than they came in.';
+      },
+    },
+    bridge: {
+      name: 'Seek bridge financing',
+      desc: 'Ask lenders for a £500k bridge. Asking signals distress; the odds track creditor confidence. Max 2 attempts.',
+      available: s => s.bridgeAttempts < 2,
+      apply(s, rng, exec, fx) {
+        s.bridgeAttempts++;
+        const p = Math.max(0.05, s.creditorConfidence / 100);
+        s.creditorConfidence = clamp(s.creditorConfidence - 10, 0, 100);
+        fx.push('Creditor confidence −10 (the ask)');
+        if (rng() < p) {
+          s.cash += 500000;
+          s.oneOffIn += 500000;
+          fx.push('Cash +£500k (bridge granted)');
+          return 'The bridge is granted at a price you elect not to read aloud. You have bought weeks, not months.';
+        }
+        return 'The lenders pass. Word of the ask travels faster than the term sheet would have.';
+      },
+    },
+    stop_pivot: {
+      name: 'Halt the pivot',
+      desc: 'Stop the pivot programme. Frees the slot and the £150k/week; progress is abandoned.',
+      available: s => s.pivotActive,
+      apply(s, rng, exec, fx) {
+        s.pivotActive = false;
+        s.commitments = s.commitments.filter(c => c.id !== 'pivot');
+        s.morale = clamp(s.morale - 5, 0, 100);
+        fx.push('Pivot abandoned', 'Morale −5');
+        return 'You stop the programme. The people who believed in it heard you say it was the future.';
+      },
+    },
+  };
+
+  /* ---------------- Game state ---------------- */
+  function newGame(seed) {
+    const rng = mulberry32(seed);
+    // Shuffle the 16-card deck without replacement ('quiet_week' is not in
+    // the deck; it exists only as the neutral card for runway projection)
+    const deck = EVENTS.filter(e => e.id !== 'quiet_week');
+    for (let i = deck.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    const s = {
+      seed, week: 1, ended: null,
+      cash: TUNE.startCash,
+      baseBurn: TUNE.baseBurn,
+      morale: 55,
+      creditorConfidence: 40,
+      revenueIndex: 1.0,
+      marketingBoost: 0,
+      pivotProgress: 0,
+      pivotActive: false, pivotUsed: false, pivotDone: false,
+      deepUsed: false, recentDeepCuts: false,
+      renegotiateAttempts: 0, townHallUses: 0, bridgeAttempts: 0,
+      assets: ASSETS.map(a => ({ ...a, sold: false })),
+      assetsSoldCount: 0,
+      acquisitionUnlocked: false,
+      acquisitionDeclinedWeek: 0,
+      commitments: [],
+      oneOffIn: 0,
+      deckOrder: deck.map(e => e.id),
+      eventIndex: 0,
+      cashHistory: [TUNE.startCash],
+      moraleHistory: [55],
+      confHistory: [40],
+      opFlowHistory: [],
+      log: [],
+    };
+    s.currentEvent = deck[0].id;
+    return { state: s, rng };
+  }
+
+  const eventById = id => EVENTS.find(e => e.id === id);
+  const execQuality = s => 0.6 + 0.008 * s.morale;
+  const debtService = s => clamp(
+    TUNE.debtBase + (TUNE.debtConfPivot - s.creditorConfidence) * TUNE.debtConfSlope,
+    TUNE.debtMin, TUNE.debtMax);
+  const weeklyRevenue = s =>
+    TUNE.baseRevenue * (s.revenueIndex + s.marketingBoost) * (0.85 + 0.003 * s.morale);
+
+  function slotsAvailable(s) {
+    return 2 - s.commitments.length;
+  }
+
+  /* Resolve one week. chosen = [{id, params}] of player picks (may be fewer than free slots). */
+  function resolveWeek(game, chosen) {
+    const s = game.state, rng = game.rng;
+    if (s.ended) return null;
+    const exec = execQuality(s);
+    const cashBefore = s.cash;
+    const before = { cash: s.cash, morale: s.morale, conf: s.creditorConfidence, rev: s.revenueIndex, burn: s.baseBurn };
+    const report = { week: s.week, actions: [], event: null, flows: {}, deltas: {}, endgame: null };
+    s.oneOffIn = 0;
+    s.recentDeepCuts = false;
+
+    // 1. Continuing commitments (consume slots automatically)
+    for (const c of s.commitments.slice()) {
+      if (c.id === 'deep_restructure') {
+        c.weeksLeft--;
+        if (c.weeksLeft <= 0) {
+          const fx = [];
+          const narration = ACTIONS.deep_restructure.continueWeek(s, exec, fx);
+          s.recentDeepCuts = true;
+          s.commitments = s.commitments.filter(x => x !== c);
+          report.actions.push({ id: 'deep_restructure', name: 'Deep restructuring (completes)', fx, narration });
+        }
+      }
+      // pivot handled in flows below; slot consumption is implicit
+    }
+
+    // 2. Player actions
+    for (const pick of chosen) {
+      const a = ACTIONS[pick.id];
+      if (!a || !a.available(s)) continue;
+      const fx = [];
+      const narration = a.apply(s, rng, exec, fx, pick.params || {});
+      report.actions.push({ id: pick.id, name: a.name, fx, narration });
+    }
+    if (report.actions.length === 0) {
+      report.actions.push({ id: 'pass', name: 'No action taken', fx: [], narration: 'A week of meetings that could have been decisions. The building notices.' });
+    }
+
+    // 3. Event modifiers
+    const ev = eventById(s.currentEvent);
+    const evFx = ev.apply(s);
+    report.event = { id: ev.id, name: ev.name, fx: evFx };
+
+    // 4. Pivot progress + cost
+    if (s.pivotActive) {
+      s.cash -= 150000;
+      s.pivotProgress += 18 * exec;
+      report.flows.pivotCost = 150000;
+      if (s.pivotProgress >= 100) {
+        s.pivotProgress = 100;
+        s.pivotActive = false; s.pivotDone = true;
+        s.commitments = s.commitments.filter(c => c.id !== 'pivot');
+        s.revenueIndex *= 1.4;
+        s.creditorConfidence = clamp(s.creditorConfidence + 15, 0, 100);
+        report.pivotComplete = true;
+      }
+    }
+
+    // 5. Weekly flows
+    const revenue = weeklyRevenue(s);
+    const debt = debtService(s);
+    const burn = s.baseBurn;
+    s.cash += revenue - burn - debt;
+    report.flows.revenue = revenue;
+    report.flows.burn = burn;
+    report.flows.debtService = debt;
+    // Operating flow: total cash change minus one-off proceeds (asset sales,
+    // bridge) so fire sales can't fake a solvent trend. Includes revenue,
+    // burn, debt service, pivot cost, discretionary spend, event one-offs.
+    const opFlow = (s.cash - cashBefore) - s.oneOffIn;
+    report.flows.netOperating = opFlow;
+    report.flows.oneOffIn = s.oneOffIn;
+    s.opFlowHistory.push(opFlow);
+
+    // 6. Passive drifts
+    const tookRevenueAction = report.actions.some(a => ['marketing', 'pivot'].includes(a.id)) || s.pivotActive || s.pivotDone;
+    if (!tookRevenueAction) s.revenueIndex *= TUNE.revErosion;
+    const tookMoraleAction = report.actions.some(a => ['town_hall', 'pivot'].includes(a.id));
+    if (!tookMoraleAction) s.morale = clamp(s.morale + TUNE.moraleDrift, 0, 100);
+    s.marketingBoost *= 0.5;
+    s.revenueIndex = clamp(s.revenueIndex, 0.3, 1.5);
+
+    // 7. Creditor drift on trailing cash trend
+    const drift = trailingTrendPositive(s) ? 2 : -3;
+    s.creditorConfidence = clamp(s.creditorConfidence + drift, 0, 100);
+    report.flows.confDrift = drift;
+
+    // 8. History + deltas
+    s.cashHistory.push(s.cash);
+    s.moraleHistory.push(s.morale);
+    s.confHistory.push(s.creditorConfidence);
+    report.deltas = {
+      cash: s.cash - before.cash, morale: s.morale - before.morale,
+      conf: s.creditorConfidence - before.conf, rev: s.revenueIndex - before.rev,
+      burn: s.baseBurn - before.burn,
+    };
+
+    // 9. Endgame checks (in order)
+    if (s.cash < 0) {
+      s.ended = { type: 'administration', week: s.week };
+    } else if (!s.ended && s.creditorConfidence >= 70 && s.revenueIndex >= 1.05 &&
+               (s.week >= 6 || s.acquisitionUnlocked) && s.acquisitionDeclinedWeek !== s.week) {
+      report.acquisitionOffer = true; // UI decides; engine trace auto-declines unless scripted
+    }
+    if (!s.ended && s.week >= TUNE.weeks) {
+      const h = s.opFlowHistory;
+      const trailing = h.slice(-3).reduce((a, b) => a + b, 0);
+      s.ended = { type: trailing >= 0 ? 'solvency' : 'zombie', week: s.week };
+    }
+    report.endgame = s.ended;
+
+    s.log.push({
+      week: s.week, event: ev.id,
+      actions: report.actions.map(a => a.id),
+      cash: Math.round(s.cash), morale: Math.round(s.morale * 10) / 10,
+      creditorConfidence: Math.round(s.creditorConfidence * 10) / 10,
+      revenueIndex: Math.round(s.revenueIndex * 1000) / 1000,
+      burn: Math.round(s.baseBurn), pivotProgress: Math.round(s.pivotProgress),
+    });
+
+    // Advance
+    if (!s.ended) {
+      s.week++;
+      s.eventIndex++;
+      s.currentEvent = s.deckOrder[s.eventIndex];
+    }
+    return report;
+  }
+
+  function acceptAcquisition(game) {
+    const s = game.state;
+    s.ended = { type: 'acquisition', week: s.week };
+  }
+  function declineAcquisition(game) {
+    game.state.acquisitionDeclinedWeek = game.state.week;
+  }
+
+  /* ---------------- Scoring ---------------- */
+  const END_MULT = { administration: 0, zombie: 0.6, solvency: 1.0, acquisition: 1.1 };
+
+  function score(s) {
+    const cashN = clamp(s.cash / 2500000, 0, 1) * 100;
+    const revN = clamp((s.revenueIndex - 0.3) / 1.2, 0, 1) * 100;
+    const base = 0.35 * cashN + 0.25 * s.creditorConfidence + 0.20 * s.morale + 0.20 * revN;
+    const mult = s.ended ? END_MULT[s.ended.type] : 0;
+    return Math.round(base * mult * 10) / 10;
+  }
+
+  // Thresholds set from §8 calibration traces: passive/fire-sale land in F,
+  // cut-everything zombie in D, adaptive zombie in C, solvency in B,
+  // strong solvency or acquisition in A.
+  const GRADES = [[58, 'A'], [44, 'B'], [30, 'C'], [16, 'D'], [-1, 'F']];
+  function grade(sc) { for (const [t, g] of GRADES) if (sc >= t) return g; return 'F'; }
+
+  /* ---------------- Runway projection (for ghost overlay) ---------------- */
+  // Projects weeks of cash remaining if the player commits `chosen` this week
+  // then goes passive. Deterministic: events skipped, renegotiate/bridge use
+  // expected value. Returns fractional weeks, capped at 13.
+  function projectRunway(game, chosen) {
+    const s = JSON.parse(JSON.stringify(game.state));
+    const fakeRng = () => 2; // never succeeds a roll: conservative projection
+    const sim = { state: s, rng: fakeRng };
+    let weeks = 0;
+    for (let i = 0; i < 14; i++) {
+      if (s.ended) break; // survived the horizon (zombie/solvency), not a cash-out
+      // strip events: replace current event with the neutral quiet week
+      s.currentEvent = 'quiet_week';
+      s.deckOrder = s.deckOrder.map(() => 'quiet_week');
+      const prevCash = s.cash;
+      resolveWeek(sim, i === 0 ? chosen : []);
+      if (s.cash < 0) {
+        const flow = prevCash - s.cash;
+        weeks += flow > 0 ? prevCash / flow : 0;
+        return Math.min(weeks, 13);
+      }
+      weeks++;
+    }
+    return 13;
+  }
+
+  /* ---------------- Trace harness (§8 calibration) ---------------- */
+  const STRATEGIES = {
+    passive: () => [],
+    sell_all(s) {
+      const unsold = s.assets.filter(a => !a.sold).slice(0, 2);
+      return unsold.map(a => ({ id: 'sell_asset', params: { assetId: a.id } }));
+    },
+    cut_all(s) {
+      const picks = [];
+      let free = slotsAvailable(s);
+      if (!s.deepUsed && free > 0) { picks.push({ id: 'deep_restructure' }); free--; }
+      while (free > 0) { picks.push({ id: 'shallow_cuts' }); free--; }
+      return picks;
+    },
+    balanced(s) {
+      const picks = [];
+      let free = slotsAvailable(s);
+      const push = id => { if (free > 0) { picks.push(typeof id === 'string' ? { id } : id); free--; } };
+      if (s.week === 1) { push('town_hall'); push('shallow_cuts'); }
+      else if (s.week === 2) { push('pivot'); push('shallow_cuts'); }
+      else if (s.week === 3) { push('deep_restructure'); }         // pivot holds a slot
+      else if (s.week === 4) { /* deep + pivot hold both slots */ }
+      else if (s.week === 5) { push('renegotiate'); }
+      else if (s.week === 6) { push({ id: 'sell_asset', params: { assetId: 'warehouse' } }); }
+      else {
+        if (s.cash < 250000 && s.bridgeAttempts < 2) push('bridge');
+        if (s.cash < 200000 && s.assets.find(a => a.id === 'fleet' && !a.sold)) push({ id: 'sell_asset', params: { assetId: 'fleet' } });
+        if (s.morale < 55 && s.townHallUses < 3) push('town_hall');
+        if (s.renegotiateAttempts < 2 && s.creditorConfidence > 45) push('renegotiate');
+        // otherwise hold: let the new model trade and the flows speak
+      }
+      return picks;
+    },
+  };
+
+  function runGame(seed, strategyFn) {
+    const game = newGame(seed);
+    while (!game.state.ended) {
+      const picks = strategyFn(game.state);
+      const rep = resolveWeek(game, picks);
+      if (rep && rep.acquisitionOffer && !game.state.ended) declineAcquisition(game);
+    }
+    return game.state;
+  }
+
+  function trace(n = 20, strategy = 'passive', log = console.log) {
+    const fn = STRATEGIES[strategy];
+    if (!fn) { log('Unknown strategy. Available: ' + Object.keys(STRATEGIES).join(', ')); return; }
+    const results = [];
+    for (let seed = 1; seed <= n; seed++) {
+      const s = runGame(seed, fn);
+      results.push({ seed, ending: s.ended.type, week: s.ended.week, score: score(s), grade: grade(score(s)), cash: Math.round(s.cash / 1000) });
+    }
+    const scores = results.map(r => r.score);
+    const summary = {
+      strategy, n,
+      endings: results.reduce((m, r) => (m[r.ending] = (m[r.ending] || 0) + 1, m), {}),
+      endWeeks: results.map(r => r.week),
+      scoreMin: Math.min(...scores), scoreMax: Math.max(...scores),
+      scoreMean: Math.round(scores.reduce((a, b) => a + b, 0) / n * 10) / 10,
+    };
+    log(JSON.stringify(summary, null, 1));
+    return { results, summary };
+  }
+
+  return {
+    TUNE, ASSETS, EVENTS, ACTIONS, STRATEGIES,
+    newGame, resolveWeek, acceptAcquisition, declineAcquisition,
+    execQuality, debtService, weeklyRevenue, slotsAvailable,
+    score, grade, GRADES, projectRunway, trace, runGame, eventById,
+    mulberry32, clamp,
+  };
+})();
+if (typeof module !== 'undefined') module.exports = ENGINE;
+</script>
+<script>
+/* ============================================================
+   TURNAROUND BOARD — UI LAYER
+   ============================================================ */
+(() => {
+  const $ = id => document.getElementById(id);
+  const fmtMoney = v => (v < 0 ? '−£' : '£') + Math.round(Math.abs(v) / 1000).toLocaleString('en-GB') + 'k';
+  const fmtD = v => (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1);
+
+  let game = null;
+  let selection = [];        // [{id, params, label}]
+  let hoverPick = null;
+
+  /* ---------------- theme + style ---------------- */
+  const root = document.documentElement;
+  if (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) setTheme('dark');
+  function setTheme(t) {
+    root.dataset.theme = t;
+    $('theme-btn').setAttribute('aria-pressed', String(t === 'dark'));
+    $('theme-btn').textContent = t === 'dark' ? 'Light mode' : 'Dark mode';
+    if (game) drawCharts();
+  }
+  $('theme-btn').addEventListener('click', () =>
+    setTheme(root.dataset.theme === 'dark' ? 'light' : 'dark'));
+  $('style-sel').addEventListener('change', e => { root.dataset.style = e.target.value; });
+
+  /* ---------------- screens ---------------- */
+  function show(id) {
+    for (const s of document.querySelectorAll('.screen')) s.classList.toggle('on', s.id === id);
+    $('runway').hidden = id === 'start';
+  }
+
+  /* ---------------- start ---------------- */
+  $('seed-input').value = 1 + Math.floor(Math.random() * 99999);
+  $('start-btn').addEventListener('click', startRun);
+  function startRun(seed) {
+    seed = typeof seed === 'number' ? seed : (parseInt($('seed-input').value, 10) || 1);
+    $('seed-input').value = seed;
+    game = ENGINE.newGame(seed);
+    selection = []; hoverPick = null;
+    show('game');
+    $('report').hidden = true;
+    $('charts').hidden = true;
+    buildRunway();
+    renderWeek();
+    announce(`Week 1 of 12. Cash £2,400k. You have two actions.`);
+  }
+
+  /* ---------------- runway strip ---------------- */
+  function buildRunway() {
+    const strip = $('runway-strip');
+    strip.innerHTML = '';
+    for (let i = 1; i <= 12; i++) {
+      const d = document.createElement('div');
+      d.className = 'seg'; d.dataset.wk = String(i).padStart(2, '0');
+      strip.appendChild(d);
+    }
+    const g = document.createElement('div');
+    g.className = 'ghost'; g.id = 'runway-ghost';
+    strip.appendChild(g);
+  }
+  function renderRunway() {
+    const s = game.state;
+    [...$('runway-strip').children].forEach((seg, i) => {
+      if (seg.id === 'runway-ghost') return;
+      seg.classList.toggle('burnt', i + 1 < s.week);
+      seg.classList.toggle('now', i + 1 === s.week);
+    });
+    $('runway-label').textContent =
+      `Runway — week ${s.week} of 12 · cash ${fmtMoney(s.cash)}`;
+    updateGhost();
+  }
+  function updateGhost() {
+    const s = game.state;
+    if (s.ended) {
+      $('runway-ghost').classList.remove('on');
+      $('runway-proj').textContent = '';
+      return;
+    }
+    const picks = hoverPick && !selection.some(p => keyOf(p) === keyOf(hoverPick))
+      ? selection.concat([hoverPick]) : selection;
+    const wks = ENGINE.projectRunway(game, picks.map(p => ({ id: p.id, params: p.params })));
+    const g = $('runway-ghost');
+    const start = (s.week - 1) / 12 * 100;
+    const w = Math.min(wks, 12 - (s.week - 1)) / 12 * 100;
+    g.style.left = start + '%';
+    g.style.width = Math.max(0, w) + '%';
+    g.classList.add('on');
+    $('runway-proj').textContent = wks >= 13
+      ? 'Projected: funds beyond week 12'
+      : `Projected: cash out in ${wks.toFixed(1)} wk if you then hold`;
+  }
+
+  /* ---------------- briefing ---------------- */
+  function adviserLine(s) {
+    const runwayWks = estRunway(s);
+    if (s.pivotActive && s.pivotProgress >= 70)
+      return '<b>Adviser:</b> The pivot is nearly trading. Do not run out of petrol a mile from the garage.';
+    if (runwayWks < 3)
+      return '<b>Adviser:</b> Under three weeks of cash. Nothing else on this page matters more.';
+    if (s.morale < 30)
+      return '<b>Adviser:</b> Your people have stopped believing this ends well. Execution quality is going with them.';
+    if (s.creditorConfidence < 25)
+      return '<b>Adviser:</b> Creditors are pricing you for failure — and their repayment demands prove it. Show them a trend.';
+    if (s.week <= 2)
+      return '<b>Adviser:</b> First moves set the story. Cheap signals now beat grand gestures later.';
+    if (s.creditorConfidence >= 65 && s.revenueIndex >= 1.0)
+      return '<b>Adviser:</b> You look investable. Decide whether you are building to keep or building to sell.';
+    if (trailingPositive(s))
+      return '<b>Adviser:</b> The trend is your ally now. Protect it; creditors are watching the slope, not the level.';
+    return '<b>Adviser:</b> Cash buys weeks; morale buys execution; confidence buys patience. Spend them deliberately.';
+  }
+  function trailingPositive(s) {
+    const h = s.opFlowHistory; if (!h.length) return false;
+    return h.slice(-3).reduce((a, b) => a + b, 0) > 0;
+  }
+  function estRunway(s) {
+    const h = s.opFlowHistory;
+    const flow = h.length ? h[h.length - 1] : -220000;
+    return flow >= 0 ? 99 : s.cash / -flow;
+  }
+
+  function renderWeek() {
+    const s = game.state;
+    const ev = ENGINE.eventById(s.currentEvent);
+    $('wk-indicator').textContent = `WK ${String(s.week).padStart(2, '0')} / 12 · SEED ${s.seed}`;
+    $('event-name').textContent = ev.name;
+    $('event-text').textContent = ev.text(s);
+    $('adviser').innerHTML = adviserLine(s);
+    renderGauges();
+    renderActions();
+    renderRunway();
+    $('commit-btn').textContent = `Run week ${s.week}`;
+    $('report').hidden = true;
+    $('action-col').querySelector('.commitbar').hidden = false;
+  }
+
+  function renderGauges() {
+    const s = game.state;
+    const debt = ENGINE.debtService(s);
+    const rev = ENGINE.weeklyRevenue(s);
+    const rWks = estRunway(s);
+    const cashLamp = s.cash < 300000 || rWks < 2.5 ? 'danger' : rWks < 5 ? 'warn' : 'ok';
+    const g = [];
+    g.push(gauge('wide', 'Cash at bank', cashLamp,
+      `<span class="val">${fmtMoney(s.cash)}</span>
+       <span class="sub"> · burn ${fmtMoney(s.baseBurn)}/wk · creditor schedule ${fmtMoney(debt)}/wk</span>`));
+    g.push(gauge('', 'Revenue / wk', rev >= s.baseBurn + debt ? 'ok' : rev >= (s.baseBurn + debt) * 0.8 ? 'warn' : 'danger',
+      `<span class="val">${fmtMoney(rev)}</span>
+       <span class="sub">index ${(s.revenueIndex + s.marketingBoost).toFixed(2)}</span>`));
+    g.push(gauge('', 'Net op flow', null,
+      `<span class="val">${s.opFlowHistory.length ? fmtMoney(s.opFlowHistory[s.opFlowHistory.length - 1]) : '—'}</span>
+       <span class="sub">last week</span>`));
+    g.push(gauge('', 'Morale', s.morale < 30 ? 'danger' : s.morale < 50 ? 'warn' : 'ok',
+      `<span class="val">${Math.round(s.morale)}<small>/100</small></span>
+       <div class="meter morale" aria-hidden="true"><i style="width:${s.morale}%"></i></div>
+       <span class="sub">exec quality ×${ENGINE.execQuality(s).toFixed(2)}</span>`));
+    g.push(gauge('', 'Creditor confidence', s.creditorConfidence < 25 ? 'danger' : s.creditorConfidence < 45 ? 'warn' : 'ok',
+      `<span class="val">${Math.round(s.creditorConfidence)}<small>/100</small></span>
+       <div class="meter conf" aria-hidden="true"><i style="width:${s.creditorConfidence}%"></i></div>`));
+    if (s.pivotUsed) g.push(gauge('wide', s.pivotDone ? 'Pivot — complete' : s.pivotActive ? 'Pivot programme' : 'Pivot — abandoned', s.pivotDone ? 'ok' : s.pivotActive ? 'warn' : 'danger',
+      `<span class="val">${Math.round(s.pivotProgress)}<small>%</small></span>
+       <div class="meter pivot" aria-hidden="true"><i style="width:${s.pivotProgress}%"></i></div>
+       ${s.pivotActive ? '<span class="sub">−£150k/wk · holds one action slot</span>' : ''}`));
+    $('gauges').innerHTML = g.join('');
+  }
+  function gauge(cls, lbl, lamp, body) {
+    return `<div class="gauge ${cls}"><div class="lbl">${lamp ? `<span class="lamp ${lamp}"></span>` : ''}${lbl}</div>${body}</div>`;
+  }
+
+  /* ---------------- actions ---------------- */
+  function actionEntries(s) {
+    const E = ENGINE.ACTIONS;
+    const entries = [];
+    const add = (id, params, label, desc, fx, avail, why) =>
+      entries.push({ id, params, label, desc, fx, avail, why });
+    add('shallow_cuts', null, 'Trim overheads', E.shallow_cuts.desc, 'burn ×0.92\nmorale −4 · conf +3', true);
+    add('deep_restructure', null, 'Deep restructuring', E.deep_restructure.desc, 'burn ×0.75 · 2 wks\nmorale −18 · conf +8', !s.deepUsed, 'Already done');
+    const sellName = a => a.id === 'warehouse' ? 'Midlands warehouse' : a.name.toLowerCase();
+    for (const a of s.assets) if (!a.sold)
+      add('sell_asset', { assetId: a.id }, `Sell the ${sellName(a)}`,
+        `One-off disposal. Book value £${Math.round(a.value / 1000)}k; realised price depends on execution.${a.revMult ? ' Losing the flagship costs trade.' : ''}`,
+        `+~£${Math.round(a.value / 1000)}k\n${s.assetsSoldCount ? 'conf −4 (fire sale)' : 'conf +2'}`, true);
+    add('renegotiate', null, 'Renegotiate with suppliers', E.renegotiate.desc,
+      `p ≈ ${Math.round((0.35 + 0.006 * s.creditorConfidence) * 100)}%\nconf −6, +10 if it lands`,
+      s.renegotiateAttempts < 2, 'No goodwill left for a third ask');
+    add('marketing', null, 'Marketing push', E.marketing.desc, '−£120k\nrevenue +6%, fades', true);
+    if (s.pivotActive)
+      add('stop_pivot', null, 'Halt the pivot', E.stop_pivot.desc, 'frees slot\nmorale −5', true);
+    else
+      add('pivot', null, 'Initiate the pivot', E.pivot.desc, '−£150k/wk\nmorale +6 · conf −8', !s.pivotUsed, s.pivotDone ? 'Complete' : 'Abandoned — no second launch');
+    add('town_hall', null, 'Hold a town hall', E.town_hall.desc, `−£20k · morale +9\n${3 - s.townHallUses} left`, s.townHallUses < 3, 'People have heard the speech');
+    add('bridge', null, 'Seek bridge financing', E.bridge.desc,
+      `p ≈ ${Math.max(5, Math.round(s.creditorConfidence))}%\n+£500k or nothing · conf −10`,
+      s.bridgeAttempts < 2, 'The market has stopped taking the call');
+    return entries;
+  }
+  const keyOf = p => p.id + (p.params ? ':' + p.params.assetId : '');
+
+  function renderActions() {
+    const s = game.state;
+    const free = ENGINE.slotsAvailable(s);
+    selection = selection.slice(0, free);
+    const box = $('actions');
+    box.innerHTML = '';
+    const note = $('commit-note');
+    if (s.commitments.length) {
+      note.hidden = false;
+      note.textContent = 'Committed: ' + s.commitments.map(c =>
+        c.id === 'pivot' ? 'Pivot programme (ongoing)' : `${c.name} (${c.weeksLeft} wk left)`).join(' · ') +
+        ` — ${s.commitments.length} slot${s.commitments.length > 1 ? 's' : ''} held.`;
+    } else note.hidden = true;
+    updateSlotsLine();
+    for (const e of actionEntries(s)) {
+      const b = document.createElement('button');
+      b.className = 'action';
+      b.setAttribute('aria-pressed', String(selection.some(p => keyOf(p) === keyOf(e))));
+      b.disabled = !e.avail || (free === 0) ||
+        (selection.length >= free && !selection.some(p => keyOf(p) === keyOf(e)));
+      b.innerHTML = `<span class="nm">${e.label}</span><span class="fx">${e.fx}</span><span class="ds">${!e.avail && e.why ? e.why : e.desc}</span>`;
+      b.addEventListener('click', () => toggle(e, b));
+      b.addEventListener('mouseenter', () => { hoverPick = e; updateGhost(); });
+      b.addEventListener('mouseleave', () => { hoverPick = null; updateGhost(); });
+      b.addEventListener('focus', () => { hoverPick = e; updateGhost(); });
+      b.addEventListener('blur', () => { hoverPick = null; updateGhost(); });
+      box.appendChild(b);
+    }
+  }
+  function toggle(e) {
+    const i = selection.findIndex(p => keyOf(p) === keyOf(e));
+    if (i >= 0) selection.splice(i, 1);
+    else if (selection.length < ENGINE.slotsAvailable(game.state)) selection.push(e);
+    renderActions(); updateGhost();
+  }
+  function updateSlotsLine() {
+    const free = ENGINE.slotsAvailable(game.state);
+    $('slots-line').innerHTML = free === 0
+      ? 'All action slots are held by running commitments this week.'
+      : `<b>${selection.length}</b> of <b>${free}</b> action slot${free > 1 ? 's' : ''} chosen${selection.length === 0 ? ' — committing none is itself a decision' : ''}`;
+  }
+
+  /* ---------------- resolution ---------------- */
+  $('commit-btn').addEventListener('click', () => {
+    const s = game.state;
+    const picks = selection.map(p => ({ id: p.id, params: p.params }));
+    const rep = ENGINE.resolveWeek(game, picks);
+    selection = []; hoverPick = null;
+    renderReport(rep);
+    renderGauges();
+    renderRunway();
+    $('charts').hidden = false;
+    drawCharts();
+    $('action-col').querySelector('.commitbar').hidden = true;
+    for (const b of $('actions').querySelectorAll('button')) b.disabled = true;
+    const ghost = $('runway-ghost'); ghost.classList.remove('on');
+    $('runway-proj').textContent = '';
+    if (rep.acquisitionOffer && !s.ended) return showAcquisition();
+    afterReport(rep);
+  });
+
+  function afterReport(rep) {
+    const s = game.state;
+    if (s.ended) {
+      $('next-btn').textContent = 'See the verdict';
+      $('next-btn').onclick = () => showEnd();
+    } else {
+      $('next-btn').textContent = `Begin week ${s.week}`;
+      $('next-btn').onclick = () => { renderWeek(); announce(`Week ${s.week} of 12. Cash ${fmtMoney(s.cash)}.`); };
+    }
+  }
+
+  function renderReport(rep) {
+    const s = game.state;
+    $('report').hidden = false;
+    $('report-h').textContent = `Week ${rep.week} — what happened`;
+    const parts = [];
+    for (const a of rep.actions)
+      parts.push(`<div class="rep-item"><div class="nm">${a.name}</div>
+        <div class="narr">${a.narration}</div>
+        ${a.fx.length ? `<div class="fx">${a.fx.join(' · ')}</div>` : ''}</div>`);
+    const ev = ENGINE.eventById(rep.event.id);
+    parts.push(`<div class="rep-item ev"><div class="nm">${ev.name}</div>
+      <div class="fx">${rep.event.fx.join(' · ')}</div></div>`);
+    if (rep.pivotComplete)
+      parts.push(`<div class="rep-item"><div class="nm">The pivot completes</div>
+        <div class="narr">The new model is live in every remaining store. Revenue transforms; creditors take notice.</div>
+        <div class="fx">Revenue index ×1.4 · Creditor confidence +15</div></div>`);
+    $('report-body').innerHTML = parts.join('');
+    const f = rep.flows;
+    const dl = rep.deltas;
+    $('flowline').innerHTML = [
+      ['Revenue', fmtMoney(f.revenue)], ['Burn', '−' + fmtMoney(f.burn).replace('£', '£')],
+      ['Creditor schedule', '−' + fmtMoney(f.debtService)],
+      f.pivotCost ? ['Pivot', '−' + fmtMoney(f.pivotCost)] : null,
+      ['Net operating', `<span class="${f.netOperating >= 0 ? 'delta-up' : 'delta-down'}">${fmtMoney(f.netOperating)}</span>`],
+      f.oneOffIn ? ['One-off in', fmtMoney(f.oneOffIn)] : null,
+      ['Cash Δ', `<span class="${dl.cash >= 0 ? 'delta-up' : 'delta-down'}">${fmtMoney(dl.cash)}</span>`],
+      ['Morale Δ', `<span class="${dl.morale >= 0 ? 'delta-up' : 'delta-down'}">${fmtD(dl.morale)}</span>`],
+      ['Confidence Δ', `<span class="${dl.conf >= 0 ? 'delta-up' : 'delta-down'}">${fmtD(dl.conf)}</span>`],
+    ].filter(Boolean).map(([k, v]) => `<span><b>${k}</b>${v}</span>`).join('');
+    requestAnimationFrame(() => $('report-h').focus());
+    announce(`Week ${rep.week} resolved. Cash ${fmtMoney(s.cash)}, morale ${Math.round(s.morale)}, creditor confidence ${Math.round(s.creditorConfidence)}.`);
+  }
+
+  /* ---------------- acquisition ---------------- */
+  let pendingRep = null;
+  function showAcquisition() {
+    const s = game.state;
+    $('acq-text').textContent =
+      `Meridian Retail Partners tables a formal offer for Hartwell & Grey, priced off your last four weeks of trading. ` +
+      `It clears the creditors in full, honours staff contracts for eighteen months, and ends your tenure at week ${s.week}. ` +
+      `Decline, and you carry on — with no promise the offer returns.`;
+    $('acq-overlay').classList.add('on');
+    $('acq-accept').focus();
+  }
+  $('acq-accept').addEventListener('click', () => {
+    $('acq-overlay').classList.remove('on');
+    ENGINE.acceptAcquisition(game);
+    showEnd();
+  });
+  $('acq-decline').addEventListener('click', () => {
+    $('acq-overlay').classList.remove('on');
+    ENGINE.declineAcquisition(game);
+    afterReport({});
+    $('next-btn').focus();
+  });
+
+  /* ---------------- charts ---------------- */
+  const chartDefs = [
+    { c: 'c-cash', r: 'r-cash', v: '--chart-cash', data: s => s.cashHistory.map(v => v / 1000), fmt: v => '£' + Math.round(v).toLocaleString('en-GB') + 'k', zero: true },
+    { c: 'c-morale', r: 'r-morale', v: '--chart-morale', data: s => s.moraleHistory, fmt: v => Math.round(v) + '/100', max: 100 },
+    { c: 'c-conf', r: 'r-conf', v: '--chart-conf', data: s => s.confHistory, fmt: v => Math.round(v) + '/100', max: 100 },
+  ];
+  let hoverIdx = null;
+  function drawCharts() {
+    // double rAF: let layout settle before measuring fixed-height containers
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      for (const def of chartDefs) drawChart(def);
+    }));
+  }
+  function drawChart(def) {
+    const canvas = $(def.c);
+    const box = canvas.parentElement;
+    const dpr = window.devicePixelRatio || 1;
+    const W = box.clientWidth, H = box.clientHeight;
+    if (!W || !H) return;
+    canvas.width = W * dpr; canvas.height = H * dpr;
+    const ctx = canvas.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    const css = getComputedStyle(root);
+    const line = css.getPropertyValue(def.v).trim();
+    const ruleC = css.getPropertyValue('--rule').trim();
+    const inkC = css.getPropertyValue('--ink-3').trim();
+    const data = def.data(game.state);
+    const padL = 6, padR = 44, padT = 8, padB = 14;
+    const iw = W - padL - padR, ih = H - padT - padB;
+    let lo = def.zero ? Math.min(0, ...data) : 0;
+    let hi = def.max || Math.max(...data) * 1.08;
+    if (hi === lo) hi = lo + 1;
+    const X = i => padL + iw * (i / 12);
+    const Y = v => padT + ih * (1 - (v - lo) / (hi - lo));
+    // recessive frame: baseline + zero line
+    ctx.strokeStyle = ruleC; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(padL, Y(lo)); ctx.lineTo(padL + iw, Y(lo)); ctx.stroke();
+    if (def.zero && lo < 0) {
+      ctx.setLineDash([3, 3]);
+      ctx.beginPath(); ctx.moveTo(padL, Y(0)); ctx.lineTo(padL + iw, Y(0)); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    // week ticks
+    ctx.fillStyle = inkC; ctx.font = '9px ' + css.getPropertyValue('--font-mono');
+    for (let i = 0; i <= 12; i += 4) ctx.fillText(String(i), X(i) - 2, H - 3);
+    // hover crosshair
+    if (hoverIdx != null && hoverIdx < data.length) {
+      ctx.strokeStyle = ruleC;
+      ctx.beginPath(); ctx.moveTo(X(hoverIdx), padT); ctx.lineTo(X(hoverIdx), padT + ih); ctx.stroke();
+    }
+    // series
+    ctx.strokeStyle = line; ctx.lineWidth = 2; ctx.lineJoin = 'round';
+    ctx.beginPath();
+    data.forEach((v, i) => i ? ctx.lineTo(X(i), Y(v)) : ctx.moveTo(X(0), Y(v)));
+    ctx.stroke();
+    // end marker + direct label
+    const li = data.length - 1;
+    ctx.fillStyle = line;
+    ctx.beginPath(); ctx.arc(X(li), Y(data[li]), 3, 0, Math.PI * 2); ctx.fill();
+    ctx.font = '10px ' + css.getPropertyValue('--font-mono');
+    ctx.fillStyle = css.getPropertyValue('--ink-2').trim();
+    ctx.fillText(def.fmt(data[li]), Math.min(X(li) + 6, W - padR + 2), Y(data[li]) + 3);
+    // hover marker
+    if (hoverIdx != null && hoverIdx < data.length) {
+      ctx.fillStyle = line;
+      ctx.beginPath(); ctx.arc(X(hoverIdx), Y(data[hoverIdx]), 3.5, 0, Math.PI * 2); ctx.fill();
+      $(def.r).textContent = `wk ${hoverIdx} · ${def.fmt(data[hoverIdx])}`;
+    } else $(def.r).textContent = '';
+  }
+  for (const def of chartDefs) {
+    const canvas = $(def.c);
+    canvas.addEventListener('mousemove', e => {
+      const r = canvas.getBoundingClientRect();
+      const frac = (e.clientX - r.left - 6) / (r.width - 50);
+      hoverIdx = Math.max(0, Math.min(12, Math.round(frac * 12)));
+      if (hoverIdx >= game.state.cashHistory.length) hoverIdx = game.state.cashHistory.length - 1;
+      chartDefs.forEach(drawChart);
+    });
+    canvas.addEventListener('mouseleave', () => { hoverIdx = null; chartDefs.forEach(drawChart); });
+  }
+  window.addEventListener('resize', () => { if (game && !$('charts').hidden) drawCharts(); });
+
+  /* ---------------- end screen ---------------- */
+  const ENDINGS = {
+    administration: {
+      k: 'Ending — week %W', t: 'Administration',
+      n: 'The money ran out on a Tuesday. The administrators arrived on the Wednesday, polite and quick. Eighty-four stores will trade the Christmas period under someone else’s name, or not at all.',
+    },
+    zombie: {
+      k: 'Ending — week 12', t: 'Alive, unwell',
+      n: 'You survived the twelve weeks. The company is still losing money, and everyone in the building knows the difference between a turnaround and a stay of execution. The board grants you more time, without enthusiasm.',
+    },
+    solvency: {
+      k: 'Ending — week 12', t: 'The turnaround holds',
+      n: 'Cash positive, three weeks running. The Friday flash report goes out with a number in black at the bottom, and nobody phones to query it. It is the quietest kind of victory, which is the kind that lasts.',
+    },
+    acquisition: {
+      k: 'Ending — week %W', t: 'Sold, on your terms',
+      n: 'The deal signs before the market opens. Creditors made whole, jobs guaranteed, and a company that was twelve weeks from the cliff is worth owning again. You didn’t finish the turnaround — you made it somebody’s privilege to.',
+    },
+  };
+  function showEnd() {
+    const s = game.state;
+    const sc = ENGINE.score(s);
+    const gr = ENGINE.grade(sc);
+    const e = ENDINGS[s.ended.type];
+    show('end');
+    renderRunway();
+    $('end-kicker').textContent = e.k.replace('%W', s.ended.week);
+    $('end-title').textContent = e.t;
+    $('end-narr').textContent = e.n;
+    $('grade-letter').textContent = gr;
+    $('grade-letter').setAttribute('aria-label', `Grade ${gr}`);
+    const cashN = ENGINE.clamp(s.cash / 2500000, 0, 1) * 100;
+    const revN = ENGINE.clamp((s.revenueIndex - 0.3) / 1.2, 0, 1) * 100;
+    const mult = { administration: 0, zombie: 0.6, solvency: 1.0, acquisition: 1.1 }[s.ended.type];
+    const rows = [
+      ['Cash position ×.35', cashN], ['Creditor confidence ×.25', s.creditorConfidence],
+      ['Morale ×.20', s.morale], ['Revenue index ×.20', revN],
+    ].map(([k, v]) => `<div class="scoreline"><span>${k}</span>
+      <span class="bar"><i style="width:${v}%"></i></span><span>${Math.round(v)}</span></div>`);
+    rows.push(`<div class="scoreline"><span>Ending multiplier</span><span class="bar"></span><span>×${mult}</span></div>`);
+    rows.push(`<div class="scoreline total"><span>Score</span>
+      <span class="bar"><i style="width:${sc}%"></i></span><span>${sc}</span></div>`);
+    $('scorelines').innerHTML = rows.join('');
+    $('retry-btn').textContent = `Retry seed ${s.seed}`;
+    $('end-seed').textContent = `Seed ${s.seed} · grades: A ≥58 · B ≥44 · C ≥30 · D ≥16`;
+    announce(`Game over. ${e.t}. Grade ${gr}, score ${sc}.`);
+  }
+  $('again-btn').addEventListener('click', () => {
+    $('seed-input').value = 1 + Math.floor(Math.random() * 99999);
+    startRun(parseInt($('seed-input').value, 10));
+  });
+  $('retry-btn').addEventListener('click', () => startRun(game.state.seed));
+  $('copy-btn').addEventListener('click', async () => {
+    const s = game.state;
+    const payload = JSON.stringify({
+      seed: s.seed, ending: s.ended, score: ENGINE.score(s), grade: ENGINE.grade(ENGINE.score(s)),
+      deck: s.deckOrder, decisions: s.log,
+      final: { cash: Math.round(s.cash), morale: s.morale, creditorConfidence: s.creditorConfidence, revenueIndex: s.revenueIndex, burn: s.baseBurn, pivotProgress: s.pivotProgress },
+    }, null, 2);
+    try {
+      await navigator.clipboard.writeText(payload);
+      $('copy-btn').textContent = 'Copied';
+    } catch {
+      const ta = document.createElement('textarea');
+      ta.value = payload; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); $('copy-btn').textContent = 'Copied'; }
+      catch { $('copy-btn').textContent = 'Copy failed — log in console'; console.log(payload); }
+      ta.remove();
+    }
+    setTimeout(() => { $('copy-btn').textContent = 'Copy run log'; }, 2000);
+  });
+
+  function announce(msg) { $('live').textContent = msg; }
+
+  /* ---------------- debug / calibration surface ---------------- */
+  Object.defineProperty(window, '__state', { get: () => game && game.state });
+  window.__trace = (n = 20, strategy = 'passive') => ENGINE.trace(n, strategy);
+  window.__engine = ENGINE;
+})();
+</script>
+</body>
+</html>
