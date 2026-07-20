@@ -221,6 +221,32 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
 .event-card p { font-size:14.5px; color:var(--ink-2); }
 .event-card .resolves { font-family:var(--font-mono); font-size:10.5px;
   color:var(--ink-3); text-transform:uppercase; letter-spacing:.08em; margin-top:8px; }
+.ev-choices { display:flex; flex-direction:column; gap:4px; margin-top:10px; }
+.ev-choice { text-align:left; background:var(--surface-2); border:1px solid var(--rule);
+  border-radius:var(--radius); padding:6px 10px; font-size:13px; color:var(--ink-2);
+  transition:border-color var(--pace), background var(--pace); }
+.ev-choice::before { content:"○ "; color:var(--ink-3); font-family:var(--font-mono); }
+.ev-choice[aria-checked="true"] { border-color:var(--accent); color:var(--ink);
+  background:color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.ev-choice[aria-checked="true"]::before { content:"● "; color:var(--accent); }
+.ev-choice:disabled { opacity:.55; cursor:default; }
+.stakeholders { border:1px solid var(--rule); background:var(--surface); }
+.stakeholder { display:flex; justify-content:space-between; align-items:center; gap:8px;
+  padding:6px 10px; border-bottom:1px solid var(--rule); }
+.stakeholder:last-child { border-bottom:none; }
+.stakeholder .who b { display:block; font-size:13.5px; }
+.stakeholder .who span { font-size:10.5px; color:var(--ink-3); font-family:var(--font-mono);
+  text-transform:uppercase; letter-spacing:.06em; }
+.stakeholder .pips { font-family:var(--font-mono); font-size:12px; letter-spacing:2px; }
+.pips.ok { color:var(--ok); } .pips.warn { color:var(--warn); } .pips.danger { color:var(--danger); }
+.gauge .asof { font-size:9.5px; color:var(--ink-3); font-family:var(--font-mono);
+  text-transform:uppercase; letter-spacing:.04em; }
+.gauge .asof.stale { color:var(--warn); font-weight:700; }
+.variants { display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+.variant { border:1px solid var(--rule-strong); background:var(--surface-2); padding:4px 10px;
+  font-size:11.5px; border-radius:var(--radius); font-family:var(--font-mono); color:var(--ink-2); }
+.variant[aria-pressed="true"] { border-color:var(--accent); color:var(--ink);
+  background:color-mix(in srgb, var(--accent) 12%, var(--surface)); }
 .adviser { margin:14px 0 20px; padding:10px 0; border-top:1px solid var(--rule);
   border-bottom:1px solid var(--rule); font-size:14px; color:var(--ink-2);
   font-style:italic; }
@@ -518,9 +544,10 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
       <p>Hartwell &amp; Grey, 84 stores, £2.4M in the bank, losing money every week it trades.
       The last CEO resigned by email. Creditors are circling; the staff have read the same
       trade press you have. You are the incoming chief executive.</p>
-      <p>Each week you can carry <b>two management actions</b>. Cut costs and morale pays for it.
-      Sell assets and the market smells a fire sale. Ask for money and the asking costs you
-      credibility. Every lever pulls on another one.</p>
+      <p>Each week you carry <b>two management actions</b> and must answer <b>one event</b> on its
+      merits. Cut costs and morale pays for it. Sell assets and the market smells a fire sale.
+      Ask for money and the asking costs you credibility. The bank, the union rep, and the chair
+      are all keeping their own score — and you only know what you have actually measured.</p>
       <p>Get the company to solvency by week twelve — or make it worth buying.</p>
     </div>
     <div class="startrow">
@@ -540,11 +567,14 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
         <div class="event-card" id="event-card">
           <h3 id="event-name"></h3>
           <p id="event-text"></p>
-          <div class="resolves">Resolves at week end</div>
+          <div class="ev-choices" id="event-choices" role="radiogroup" aria-label="Your response to this event"></div>
+          <div class="resolves">Your response resolves at week end</div>
         </div>
         <div class="adviser" id="adviser"></div>
         <div class="panel-label">Instruments</div>
         <div class="gauges" id="gauges"></div>
+        <div class="panel-label" style="margin-top:14px">Stakeholders</div>
+        <div class="stakeholders" id="stakeholders"></div>
       </div>
       <div class="col-actions" id="action-col">
         <div class="panel-label">Actions</div>
@@ -567,8 +597,8 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
 
     <div class="charts" id="charts" hidden>
       <div class="chart"><h4>Cash £k</h4><div class="cbox"><canvas id="c-cash"></canvas></div><div class="readout" id="r-cash"></div></div>
-      <div class="chart"><h4>Morale</h4><div class="cbox"><canvas id="c-morale"></canvas></div><div class="readout" id="r-morale"></div></div>
-      <div class="chart"><h4>Creditor confidence</h4><div class="cbox"><canvas id="c-conf"></canvas></div><div class="readout" id="r-conf"></div></div>
+      <div class="chart"><h4>Morale — as reported</h4><div class="cbox"><canvas id="c-morale"></canvas></div><div class="readout" id="r-morale"></div></div>
+      <div class="chart"><h4>Creditor confidence — as reported</h4><div class="cbox"><canvas id="c-conf"></canvas></div><div class="readout" id="r-conf"></div></div>
     </div>
   </section>
 
@@ -606,6 +636,9 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
 <script>
 /* ============================================================
    TURNAROUND BOARD — GAME ENGINE (pure logic, no DOM)
+   Systems: weekly action slots, event dilemmas (choose a response),
+   parameterised actions, named stakeholders, fog of war (morale and
+   creditor confidence are measured, not seen).
    ============================================================ */
 const ENGINE = (() => {
 
@@ -626,14 +659,15 @@ const ENGINE = (() => {
     burnFloor: 90000,
     baseRevenue: 180000,
     // Creditor repayment schedule: weekly cash out to creditors.
-    // Low confidence -> creditors squeeze harder.
     debtBase: 140000,
-    debtConfPivot: 58,      // confidence at which debt service == debtBase
-    debtConfSlope: 2600,    // £ per point of confidence below pivot
+    debtConfPivot: 58,
+    debtConfSlope: 2600,
     debtMin: 35000,
     debtMax: 230000,
-    revErosion: 0.948,      // weekly revenueIndex decay if no revenue action taken
+    revErosion: 0.948,      // weekly revenueIndex decay if no revenue action
     moraleDrift: -2,        // weekly morale drift if no morale-positive action
+    soundingsCost: 10000,
+    covenantFloor: -250000, // op flow below this breaches a covenanted bridge
     weeks: 12,
   };
 
@@ -644,140 +678,279 @@ const ENGINE = (() => {
     { id: 'brand',     name: 'Brand licence',       value: 380000 },
   ];
 
-  /* ---------------- Event deck (16 cards) ---------------- */
+  const STAKEHOLDER_DEFS = {
+    bank:  { name: 'Meridian Commercial', role: 'The bank' },
+    union: { name: 'Dee Okafor',          role: 'Union rep' },
+    chair: { name: 'Margaret Hale',       role: 'The chair' },
+  };
+
+  function stk(s, id, d, notes, why) {
+    const before = s.stakeholders[id].patience;
+    s.stakeholders[id].patience = clamp(before + d, 0, 5);
+    if (notes && s.stakeholders[id].patience !== before)
+      notes.push(`${STAKEHOLDER_DEFS[id].role} patience ${d > 0 ? '+' : ''}${d}${why ? ' — ' + why : ''}`);
+  }
+
+  function measure(s, which) {
+    s.readings[which] = {
+      value: Math.round(which === 'morale' ? s.morale : s.creditorConfidence),
+      week: s.week,
+    };
+  }
+
+  /* ================= EVENT DECK — 16 dilemma cards =================
+     choices[0] is always the passive/accept response (used by the
+     passive trace and as the default), preserving the calibration
+     baseline of the pre-dilemma engine. */
   const EVENTS = [
     {
       id: 'buyer_defects', name: 'Key account walks',
       text: s => s.morale < 40
-        ? 'Your second-largest trade account moves to a competitor. Nobody on the floor fought to keep them.'
-        : 'Your second-largest trade account gives notice. The team salvages part of the volume.',
-      advis: 'Concentration risk, realised. Replace the volume or shrink to fit.',
-      apply(s) { const m = s.morale < 40 ? 0.88 : 0.93; s.revenueIndex *= m; return [`Revenue index ×${m}`]; },
+        ? 'Your second-largest trade account gives notice. Nobody on the floor is fighting to keep them.'
+        : 'Your second-largest trade account gives notice, effective this month.',
+      advis: 'Concentration risk, realised. Decide what the volume is worth to you.',
+      choices: [
+        { label: 'Let them go', narr: 'You shrink to fit. The volume walks.',
+          fx(s) { const m = s.morale < 40 ? 0.88 : 0.93; s.revenueIndex *= m; return [`Revenue index ×${m}`]; } },
+        { label: 'Cut a retention deal', narr: 'They stay, at a margin you will feel every week.',
+          fx(s) { s.revenueIndex *= 0.97; s.baseBurn *= 1.03; return ['Revenue index ×0.97', 'Burn ×1.03 (margin given away)']; } },
+        { label: 'Fly out and fight for it', narr: null, // set by outcome
+          fx(s, ctx) {
+            s.cash -= 30000;
+            if (ctx.rng() < 0.35 + 0.3 * (s.morale / 100)) {
+              this.narr = 'Two days on their site with your best people. The account stays, on full terms.';
+              return ['Cash −£30k', 'Account retained — no revenue loss'];
+            }
+            this.narr = 'You made the trip; they had already decided. The floor watched you try, at least.';
+            s.revenueIndex *= 0.91; return ['Cash −£30k', 'Revenue index ×0.91'];
+          } },
+      ],
     },
     {
       id: 'expose', name: 'Journalist exposé',
-      text: s => s.creditorConfidence > 60
-        ? 'A trade paper runs a "troubled retailer" piece. Your creditors have seen the numbers; they shrug.'
-        : 'A trade paper runs a "troubled retailer" piece. Two suppliers phone their lawyers before noon.',
-      advis: 'You can’t sue your way out of a true story. Keep paying on time.',
-      apply(s) {
-        const d = s.creditorConfidence > 60 ? -2 : -7;
-        s.creditorConfidence = clamp(s.creditorConfidence + d, 0, 100);
-        return [`Creditor confidence ${d}`];
-      },
+      text: s => 'A trade paper is running a "troubled retailer" piece this week. Your name is in the standfirst.',
+      advis: 'You can’t sue your way out of a true story. You can decide what runs beside it.',
+      choices: [
+        { label: 'No comment', narr: 'The piece runs unanswered. Suppliers read it over breakfast.',
+          fx(s) { const d = s.creditorConfidence > 60 ? -2 : -7;
+            s.creditorConfidence = clamp(s.creditorConfidence + d, 0, 100); return [`Creditor confidence ${d}`]; } },
+        { label: 'Open the books to them', narr: null,
+          fx(s, ctx) {
+            if (ctx.rng() < 0.6) { this.narr = 'The piece runs balanced: "a hard road, honestly walked." Creditors notice the candour.';
+              s.creditorConfidence = clamp(s.creditorConfidence + 4, 0, 100); return ['Creditor confidence +4']; }
+            this.narr = 'The journalist takes your numbers and sharpens the knife with them.';
+            s.creditorConfidence = clamp(s.creditorConfidence - 10, 0, 100); return ['Creditor confidence −10'];
+          } },
+        { label: 'Send in the lawyers', narr: 'The piece runs anyway, now with "legal threats" in paragraph two. Your own staff wince.',
+          fx(s) { s.creditorConfidence = clamp(s.creditorConfidence - 3, 0, 100);
+            s.morale = clamp(s.morale - 3, 0, 100); return ['Creditor confidence −3', 'Morale −3']; } },
+      ],
     },
     {
       id: 'poached', name: 'Star manager poached',
       text: s => s.morale >= 70
-        ? 'A rival tries to poach your best store manager. She turns them down flat — she believes in the plan.'
-        : 'A rival poaches your best store manager. Her team hears about it from her leaving card.',
-      advis: 'People follow momentum. Give them some.',
-      apply(s) {
-        if (s.morale >= 70) return ['She stays. No effect.'];
-        s.morale = clamp(s.morale - 6, 0, 100); return ['Morale −6'];
-      },
+        ? 'A rival makes your best store manager an offer. She brings it to you herself — she wants a reason to stay.'
+        : 'A rival makes your best store manager an offer. Word is she is minded to take it.',
+      advis: 'People follow momentum. This is what yours is currently worth.',
+      choices: [
+        { label: 'Wish her well', narr: null,
+          fx(s) { if (s.morale >= 70) { this.narr = 'She turns them down flat on her own — she believes in the plan.'; return ['She stays. No effect.']; }
+            this.narr = 'Her team hears about it from her leaving card.';
+            s.morale = clamp(s.morale - 6, 0, 100); return ['Morale −6']; } },
+        { label: 'Match the offer', narr: 'She stays. So does a £40k precedent everyone now knows about.',
+          fx(s) { s.cash -= 40000; s.morale = clamp(s.morale + 2, 0, 100); return ['Cash −£40k', 'Morale +2']; } },
+        { label: 'Promote her deputy', narr: 'She goes; her deputy steps up hungry. The store wobbles but holds.',
+          fx(s) { s.morale = clamp(s.morale - 2, 0, 100); s.revenueIndex *= 0.99; return ['Morale −2', 'Revenue index ×0.99']; } },
+      ],
     },
     {
       id: 'landlord', name: 'Landlord concession',
-      text: () => 'Three landlords, keen to avoid voids, agree a temporary rent reduction unprompted.',
-      advis: 'Take every free pound. There won’t be many.',
-      apply(s) { s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * 0.97); return ['Burn ×0.97']; },
+      text: () => 'Three landlords, keen to avoid voids, offer a temporary rent reduction unprompted.',
+      advis: 'Free pounds are rare. Greedy asks are remembered.',
+      choices: [
+        { label: 'Take it with thanks', narr: 'Signed the same day.',
+          fx(s) { s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * 0.97); return ['Burn ×0.97']; } },
+        { label: 'Push for a deeper cut', narr: null,
+          fx(s, ctx) { if (ctx.rng() < 0.5) { this.narr = 'They blink. The deeper cut is agreed, resentfully.';
+              s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * 0.94); return ['Burn ×0.94']; }
+            this.narr = 'They withdraw the offer, offended. You get nothing.'; return ['No concession']; } },
+      ],
     },
     {
       id: 'rumour', name: 'Acquisition rumour',
-      text: () => 'A sector newsletter reports a mid-market fund "running the numbers" on you. Your phone starts ringing.',
-      advis: 'Buyers pay for stability. If you want this exit, look investable.',
-      apply(s) { s.acquisitionUnlocked = true; s.creditorConfidence = clamp(s.creditorConfidence + 3, 0, 100); return ['Acquisition window open early', 'Creditor confidence +3']; },
+      text: () => 'A sector newsletter reports a mid-market fund "running the numbers" on you. Your phone starts ringing — including internally.',
+      advis: 'Buyers pay for stability. Staff read rumours as exits.',
+      choices: [
+        { label: 'Let it run', narr: 'You neither confirm nor deny. The City likes it; the shop floor doesn’t.',
+          fx(s) { s.acquisitionUnlocked = true; s.creditorConfidence = clamp(s.creditorConfidence + 3, 0, 100);
+            s.morale = clamp(s.morale - 3, 0, 100); return ['Acquisition window open early', 'Creditor confidence +3', 'Morale −3']; } },
+        { label: 'Quash it internally', narr: '"Nobody is selling anything" lands well in the branches, and closes a door.',
+          fx(s) { s.morale = clamp(s.morale + 3, 0, 100); return ['Morale +3', 'Acquisition window stays at week 6']; } },
+      ],
     },
     {
       id: 'supplier_terms', name: 'Supplier tightens terms',
       text: s => s.creditorConfidence < 30
-        ? 'Your largest supplier moves you to payment-in-advance. Others are watching.'
+        ? 'Your largest supplier wants payment-in-advance. Others are watching what you do.'
         : 'Your largest supplier shortens payment terms "as a precaution".',
-      advis: 'Terms follow trust. This is what losing it costs per week.',
-      apply(s) { const m = s.creditorConfidence < 30 ? 1.07 : 1.04; s.baseBurn *= m; return [`Burn ×${m}`]; },
+      advis: 'Terms follow trust. Calling a bluff costs trust when you lose.',
+      choices: [
+        { label: 'Accept the terms', narr: 'You pay faster. The precedent is set.',
+          fx(s) { const m = s.creditorConfidence < 30 ? 1.07 : 1.04; s.baseBurn *= m; return [`Burn ×${m}`]; } },
+        { label: 'Threaten to re-tender', narr: null,
+          fx(s, ctx) {
+            if (ctx.rng() < 0.45 + 0.004 * s.creditorConfidence) {
+              this.narr = 'They back down — your volume still matters to them. Word gets round that you held.';
+              s.creditorConfidence = clamp(s.creditorConfidence + 2, 0, 100); return ['Terms unchanged', 'Creditor confidence +2']; }
+            this.narr = 'They call it. Terms tighten anyway, and the ask was noted.';
+            s.baseBurn *= 1.06; s.creditorConfidence = clamp(s.creditorConfidence - 4, 0, 100);
+            return ['Burn ×1.06', 'Creditor confidence −4'];
+          } },
+      ],
     },
     {
       id: 'press_praise', name: 'Local press warms up',
       text: () => 'A regional paper runs a sympathetic feature on the turnaround. Two stores report their best Saturday in months.',
-      advis: 'Goodwill is revenue you didn’t pay for. Bank it.',
-      apply(s) { s.morale = clamp(s.morale + 4, 0, 100); s.revenueIndex *= 1.02; return ['Morale +4', 'Revenue index ×1.02']; },
+      advis: 'Goodwill is revenue you didn’t pay for. You can pay to make it louder.',
+      choices: [
+        { label: 'Enjoy it quietly', narr: 'You pin the clipping to the canteen board.',
+          fx(s) { s.morale = clamp(s.morale + 4, 0, 100); s.revenueIndex *= 1.02; return ['Morale +4', 'Revenue index ×1.02']; } },
+        { label: 'Amplify it (£25k)', narr: 'Reprints in every window, a local ad buy behind it. The Saturday repeats.',
+          fx(s) { s.cash -= 25000; s.morale = clamp(s.morale + 4, 0, 100); s.revenueIndex *= 1.04;
+            return ['Cash −£25k', 'Morale +4', 'Revenue index ×1.04']; } },
+      ],
     },
     {
       id: 'pos_failure', name: 'POS system failure',
-      text: s => s.morale < 40
-        ? 'The point-of-sale estate falls over on Saturday morning. Recovery is slow — nobody owns the problem any more.'
-        : 'The point-of-sale estate falls over on Saturday morning. The ops team scrambles it back by mid-afternoon.',
-      advis: 'Deferred maintenance always invoices you eventually.',
-      apply(s) { const c = s.morale < 40 ? 90000 : 60000; s.cash -= c; return [`One-off cost £${Math.round(c / 1000)}k`]; },
+      text: s => 'The point-of-sale estate falls over on Saturday morning. It will fail again unless someone spends money on it.',
+      advis: 'Deferred maintenance always invoices you eventually. Decide which invoice.',
+      choices: [
+        { label: 'Patch it', narr: null,
+          fx(s) { const c = s.morale < 40 ? 90000 : 60000;
+            this.narr = s.morale < 40 ? 'Recovery is slow — nobody owns the problem any more.' : 'The ops team scrambles it back by mid-afternoon.';
+            s.cash -= c; return [`One-off cost £${Math.round(c / 1000)}k`]; } },
+        { label: 'Replace the estate (£150k)', narr: 'New tills by Thursday. The ops team walks taller; checkout queues shrink.',
+          fx(s) { s.cash -= 150000; s.morale = clamp(s.morale + 3, 0, 100); s.revenueIndex *= 1.01;
+            return ['Cash −£150k', 'Morale +3', 'Revenue index ×1.01']; } },
+      ],
     },
     {
       id: 'union', name: 'Union files a grievance',
       text: s => s.recentDeepCuts
-        ? 'The union responds to the restructuring with a formal grievance and a leaflet campaign in three stores.'
-        : 'The union files a routine grievance over rota changes. It lands harder than it should.',
-      advis: 'They’re not wrong that people are scared. Address the fear, not the leaflet.',
-      apply(s) { const d = s.recentDeepCuts ? -6 : -2; s.morale = clamp(s.morale + d, 0, 100); return [`Morale ${d}`]; },
+        ? 'Dee Okafor responds to the restructuring with a formal grievance and a leaflet campaign in three stores.'
+        : 'Dee Okafor files a grievance over rota changes. It lands harder than it should.',
+      advis: 'She’s not wrong that people are scared. Address the fear, not the leaflet.',
+      choices: [
+        { label: 'Let HR handle it', narr: 'Process is followed. Nothing is resolved.',
+          fx(s) { const d = s.recentDeepCuts ? -6 : -2; s.morale = clamp(s.morale + d, 0, 100);
+            const n = []; stk(s, 'union', -1, n, 'handled at arm’s length'); return [`Morale ${d}`, ...n]; } },
+        { label: 'Meet her yourself (£10k)', narr: 'Two hours, no lawyers, real answers. The leaflets stop.',
+          fx(s) { s.cash -= 10000; const n = []; stk(s, 'union', 1, n, 'you showed up');
+            s.morale = clamp(s.morale + (s.recentDeepCuts ? -2 : 1), 0, 100);
+            return ['Cash −£10k', s.recentDeepCuts ? 'Morale −2 (cuts still sting)' : 'Morale +1', ...n]; } },
+      ],
     },
     {
       id: 'competitor_exit', name: 'Competitor closes nearby',
       text: () => 'A rival chain shutters two stores in your best catchments. Their customers need somewhere to go.',
-      advis: 'Someone else’s administration is your footfall. Be ready for it.',
-      apply(s) { s.revenueIndex *= 1.05; return ['Revenue index ×1.05']; },
+      advis: 'Someone else’s administration is your footfall — if you show up for it.',
+      choices: [
+        { label: 'Let it come to you', narr: 'Some of their trade drifts in on its own.',
+          fx(s) { s.revenueIndex *= 1.05; return ['Revenue index ×1.05']; } },
+        { label: 'Chase the catchment (£60k)', narr: 'Pop-up signage, transferred gift-card honouring, staffed-up weekends. You take the lion’s share.',
+          fx(s) { s.cash -= 60000; s.revenueIndex *= 1.08; return ['Cash −£60k', 'Revenue index ×1.08']; } },
+      ],
     },
     {
       id: 'washout', name: 'Weather washout',
       text: () => 'A fortnight of storms empties the high street. Stock sits; a burst gutter ruins a stockroom.',
-      advis: 'Uninsurable weeks happen. Plan for the ones you can’t plan for.',
-      apply(s) { s.revenueIndex *= 0.97; s.cash -= 40000; return ['Revenue index ×0.97', 'One-off cost £40k']; },
+      advis: 'Uninsurable weeks happen. Insured ones you have to fight for.',
+      choices: [
+        { label: 'Absorb it', narr: 'You write the week off and move on.',
+          fx(s) { s.revenueIndex *= 0.97; s.cash -= 40000; return ['Revenue index ×0.97', 'One-off cost £40k']; } },
+        { label: 'Fight the insurer', narr: null,
+          fx(s, ctx) { s.revenueIndex *= 0.97;
+            if (ctx.rng() < 0.5) { this.narr = 'The claim lands. Most of the damage comes back.';
+              s.cash -= 10000; return ['Revenue index ×0.97', 'One-off cost £10k (claim paid)']; }
+            this.narr = 'Weeks of correspondence end in "wear and tear, excluded." The legal time wasn’t free.';
+            s.cash -= 55000; return ['Revenue index ×0.97', 'One-off cost £55k'];
+          } },
+      ],
     },
     {
       id: 'bank_review', name: 'Bank review meeting',
-      text: s => trailingTrendPositive(s)
-        ? 'Quarterly review with the bank. The trend line does the talking; the meeting runs short.'
-        : 'Quarterly review with the bank. Forty minutes on one slide: the cash line, going the wrong way.',
-      advis: 'Banks lend against trajectories, not stories.',
-      apply(s) {
-        const d = trailingTrendPositive(s) ? 5 : -5;
-        s.creditorConfidence = clamp(s.creditorConfidence + d, 0, 100);
-        return [`Creditor confidence ${d > 0 ? '+' : ''}${d}`];
-      },
+      text: s => 'Meridian Commercial calls the quarterly review forward. They have seen the same cash line you have.',
+      advis: 'Banks lend against trajectories, not stories. Bring the trajectory.',
+      choices: [
+        { label: 'Attend with the full pack', narr: null,
+          fx(s) { const up = trailingTrendPositive(s); const n = [];
+            if (up) { this.narr = 'The trend line does the talking; the meeting runs short.';
+              s.creditorConfidence = clamp(s.creditorConfidence + 5, 0, 100); stk(s, 'bank', 1, n, 'credible pack');
+              measure(s, 'conf'); return ['Creditor confidence +5', ...n]; }
+            this.narr = 'Forty minutes on one slide: the cash line, going the wrong way.';
+            s.creditorConfidence = clamp(s.creditorConfidence - 5, 0, 100);
+            measure(s, 'conf'); return ['Creditor confidence −5', ...n]; } },
+        { label: 'Send the finance director', narr: 'The FD holds the room, but your empty chair is the headline.',
+          fx(s) { const n = []; stk(s, 'bank', -1, n, 'the CEO didn’t come');
+            s.creditorConfidence = clamp(s.creditorConfidence - 2, 0, 100);
+            measure(s, 'conf'); return ['Creditor confidence −2', ...n]; } },
+      ],
     },
     {
       id: 'supplier_insolvent', name: 'Key supplier fails',
-      text: () => 'A mid-sized supplier goes into administration owing you stock. Sourcing replacements costs time and margin.',
+      text: () => 'A mid-sized supplier goes into administration owing you stock. Shelves will gap within a fortnight.',
       advis: 'Your supply chain is other people’s balance sheets.',
-      apply(s) { s.baseBurn *= 1.03; s.revenueIndex *= 0.97; return ['Burn ×1.03', 'Revenue index ×0.97']; },
+      choices: [
+        { label: 'Wait for the administrator', narr: 'Stock trickles out of the process at a premium, late.',
+          fx(s) { s.baseBurn *= 1.03; s.revenueIndex *= 0.97; return ['Burn ×1.03', 'Revenue index ×0.97']; } },
+        { label: 'Emergency re-source (£45k)', narr: 'Your buyers work the weekend. The gap never reaches the shelves.',
+          fx(s) { s.cash -= 45000; s.revenueIndex *= 0.99; return ['Cash −£45k', 'Revenue index ×0.99']; } },
+      ],
     },
     {
       id: 'viral', name: 'Product goes viral',
-      text: () => 'An own-brand line catches fire on social media. Stores sell through in days.',
-      advis: 'Luck is a tailwind, not a strategy. Restock and move.',
-      apply(s) { s.revenueIndex *= 1.06; s.morale = clamp(s.morale + 3, 0, 100); return ['Revenue index ×1.06', 'Morale +3']; },
+      text: () => 'An own-brand line catches fire on social media. Stores will sell through in days.',
+      advis: 'Luck is a tailwind, not a strategy. You can still trim the sails.',
+      choices: [
+        { label: 'Ride it', narr: 'You sell what you have and smile.',
+          fx(s) { s.revenueIndex *= 1.06; s.morale = clamp(s.morale + 3, 0, 100); return ['Revenue index ×1.06', 'Morale +3']; } },
+        { label: 'Chase it — air-freight restock (£50k)', narr: 'Stock lands before the moment passes. The line becomes a franchise.',
+          fx(s) { s.cash -= 50000; s.revenueIndex *= 1.09; s.morale = clamp(s.morale + 3, 0, 100);
+            return ['Cash −£50k', 'Revenue index ×1.09', 'Morale +3']; } },
+      ],
     },
     {
       id: 'lease_clause', name: 'Break clause found',
-      text: () => 'Legal finds an unexercised break clause on a loss-making unit. You exercise it the same day.',
+      text: () => 'Legal finds an unexercised break clause on a loss-making unit. It expires Friday.',
       advis: 'Read your own paperwork before someone else does.',
-      apply(s) { s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * 0.98); return ['Burn ×0.98']; },
+      choices: [
+        { label: 'Exercise the break', narr: 'The unit closes at quarter end. One landlord is furious; the P&L isn’t.',
+          fx(s) { s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * 0.98); return ['Burn ×0.98']; } },
+        { label: 'Sell it back to the landlord', narr: 'He pays to keep his tenant. The unit keeps losing money, more slowly.',
+          fx(s) { s.cash += 60000; s.oneOffIn += 60000; return ['Cash +£60k (one-off)']; } },
+      ],
     },
     {
       id: 'payroll_error', name: 'Payroll error',
-      text: () => 'A payroll migration shorts three hundred store staff by a week. It’s fixed in days; the trust isn’t.',
+      text: () => 'A payroll migration shorts three hundred store staff by a week, discovered Friday afternoon.',
       advis: 'Never be late with wages. It’s the only promise everyone checks.',
-      apply(s) { s.morale = clamp(s.morale - 4, 0, 100); s.cash -= 25000; return ['Morale −4', 'One-off cost £25k']; },
+      choices: [
+        { label: 'Fix it next cycle', narr: 'The money arrives eventually. The apology never quite does.',
+          fx(s) { s.morale = clamp(s.morale - 4, 0, 100); s.cash -= 25000;
+            const n = []; stk(s, 'union', -1, n, 'wages were late'); return ['Morale −4', 'One-off cost £25k', ...n]; } },
+        { label: 'Same-day emergency run (£35k)', narr: 'Everyone is paid by midnight, with a named apology from you. Dee notices.',
+          fx(s) { s.cash -= 35000; s.morale = clamp(s.morale - 1, 0, 100);
+            const n = []; stk(s, 'union', 1, n, 'you fixed it same-day'); return ['One-off cost £35k', 'Morale −1', ...n]; } },
+      ],
     },
     {
       id: 'quiet_week', name: 'A quiet week',
       text: () => 'Nothing breaks. Nothing lands. The building holds its breath.',
       advis: 'Quiet weeks are for building. Use it.',
-      apply() { return ['No effect']; },
+      choices: [{ label: 'Carry on', narr: 'The week passes.', fx() { return ['No effect']; } }],
     },
   ];
 
-  // "Cash trend positive": trailing-3-week operating flow is positive, OR the
-  // most recent week improved on the one before (creditors credit recovery,
-  // not just profit). Passive decline fails both tests every week.
   function trailingTrendPositive(s) {
     const h = s.opFlowHistory;
     if (h.length < 1) return false;
@@ -788,35 +961,50 @@ const ENGINE = (() => {
     return h.length >= 2 && h[h.length - 1] > h[h.length - 2] + 1000;
   }
 
-  /* ---------------- Actions ---------------- */
-  // exec quality scales the *benefit* magnitude of each action; costs stay fixed.
+  /* ================= ACTIONS =================
+     exec quality scales benefit magnitudes; costs stay fixed.
+     Parameterised actions read pick.params (engine supplies defaults). */
+  const CUT_DEPTHS = {
+    light:    { mult: 0.95, morale: -2, conf: 2, label: 'light touch' },
+    standard: { mult: 0.92, morale: -4, conf: 3, label: 'standard programme' },
+    hard:     { mult: 0.88, morale: -7, conf: 4, label: 'hard squeeze' },
+  };
+  const BRIDGE_TERMS = {
+    clean:    { amount: 450000, ask: -8, pBonus: 0,   label: 'clean money, dear' },
+    covenant: { amount: 550000, ask: -5, pBonus: 10,  label: 'cheaper, covenanted' },
+  };
+
   const ACTIONS = {
     shallow_cuts: {
       name: 'Trim overheads',
-      desc: 'Shallow cost cuts: freeze hiring, renegotiate contracts, trim discretionary spend.',
+      desc: 'Cost programme: freeze hiring, renegotiate contracts, trim discretionary spend. Choose how hard to squeeze.',
       available: () => true,
-      apply(s, rng, exec, fx) {
-        const mult = 1 - 0.08 * exec;
+      apply(s, rng, exec, fx, params) {
+        const d = CUT_DEPTHS[params.depth] || CUT_DEPTHS.standard;
+        const mult = 1 - (1 - d.mult) * exec;
         s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * mult);
-        s.morale = clamp(s.morale - 4, 0, 100);
-        s.creditorConfidence = clamp(s.creditorConfidence + 3 * exec, 0, 100);
-        fx.push(`Burn ×${mult.toFixed(2)}`, 'Morale −4', `Creditor confidence +${(3 * exec).toFixed(1)}`);
-        return 'Overheads come down. So does the mood in the canteen.';
+        s.morale = clamp(s.morale + d.morale, 0, 100);
+        s.creditorConfidence = clamp(s.creditorConfidence + d.conf * exec, 0, 100);
+        fx.push(`Burn ×${mult.toFixed(2)} (${d.label})`, `Morale ${d.morale}`, `Creditor confidence +${(d.conf * exec).toFixed(1)}`);
+        return d === CUT_DEPTHS.hard
+          ? 'The hard squeeze finds real money and real resentment in equal measure.'
+          : 'Overheads come down. So does the mood in the canteen.';
       },
     },
     deep_restructure: {
       name: 'Deep restructuring',
-      desc: 'Close loss-making stores and cut a management layer. Two-week commitment; the organisation will feel it.',
+      desc: 'Close loss-making stores and cut a management layer. Two-week commitment; the organisation will feel it. The chair approves; the union does not.',
       available: s => !s.deepUsed,
       apply(s, rng, exec, fx) {
-        s.deepUsed = true;
-        // 2-week commitment: the launch week plus one continuation week
+        s.deepUsed = true; s.programmeStarted = true;
         s.commitments.push({ id: 'deep_restructure', name: 'Deep restructuring', weeksLeft: 1 });
         const mult = 1 - 0.25 * exec;
         s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * mult);
         s.morale = clamp(s.morale - 10, 0, 100);
         s.revenueIndex *= 0.96;
         s.recentDeepCuts = true;
+        stk(s, 'chair', 1, fx, 'decisive surgery');
+        stk(s, 'union', -1, fx, 'compulsory redundancies');
         fx.push(`Burn ×${mult.toFixed(2)}`, 'Morale −10 (more to come)', 'Revenue index ×0.96');
         return 'The store closure list leaks before you announce it. The savings are real; so is the silence in the lifts.';
       },
@@ -829,21 +1017,21 @@ const ENGINE = (() => {
     },
     sell_asset: {
       name: 'Sell an asset',
-      desc: 'Sell one of the remaining assets for cash. Each sale after the first reads as a fire sale.',
+      desc: 'Sell at this week’s market offer. Offers move week to week; each sale after the first reads as a fire sale.',
       available: s => s.assets.some(a => !a.sold),
       apply(s, rng, exec, fx, params) {
         const asset = s.assets.find(a => a.id === params.assetId && !a.sold);
         if (!asset) { fx.push('No such asset available'); return 'Nothing to sell.'; }
         asset.sold = true;
-        const price = Math.round(asset.value * (0.72 + 0.28 * exec));
-        s.cash += price;
-        s.oneOffIn += price;
+        const offer = s.assetOffers[asset.id][s.week - 1];
+        const price = Math.round(asset.value * offer * (0.85 + 0.15 * exec));
+        s.cash += price; s.oneOffIn += price;
         s.morale = clamp(s.morale - 3, 0, 100);
         s.assetsSoldCount++;
         const confDelta = s.assetsSoldCount === 1 ? 2 : -4;
         s.creditorConfidence = clamp(s.creditorConfidence + confDelta, 0, 100);
         if (asset.revMult) s.revenueIndex *= asset.revMult;
-        fx.push(`Cash +£${Math.round(price / 1000)}k`, 'Morale −3',
+        fx.push(`Cash +£${Math.round(price / 1000)}k (offer ${Math.round(offer * 100)}% of book)`, 'Morale −3',
           `Creditor confidence ${confDelta > 0 ? '+' : ''}${confDelta}${s.assetsSoldCount > 1 ? ' (fire-sale signal)' : ''}`);
         if (asset.revMult) fx.push(`Revenue index ×${asset.revMult}`);
         return s.assetsSoldCount === 1
@@ -853,21 +1041,26 @@ const ENGINE = (() => {
     },
     renegotiate: {
       name: 'Renegotiate with suppliers',
-      desc: 'Ask key suppliers for better terms. Asking costs credibility; succeeding rebuilds it. Chances improve with creditor confidence.',
+      desc: 'Ask key suppliers for better terms. Asking costs credibility; succeeding rebuilds it (and the bank notices). Refreshes your read on creditor sentiment either way.',
       available: s => s.renegotiateAttempts < 2,
       apply(s, rng, exec, fx) {
         s.renegotiateAttempts++;
         const p = 0.35 + 0.006 * s.creditorConfidence;
         s.creditorConfidence = clamp(s.creditorConfidence - 6, 0, 100);
         fx.push('Creditor confidence −6 (the ask)');
+        let out;
         if (rng() < p) {
           const mult = 1 - 0.05 * exec;
           s.baseBurn = Math.max(TUNE.burnFloor, s.baseBurn * mult);
           s.creditorConfidence = clamp(s.creditorConfidence + 10, 0, 100);
+          stk(s, 'bank', 1, fx, 'suppliers backed you');
           fx.push(`Burn ×${mult.toFixed(2)}`, 'Creditor confidence +10 (deal agreed)');
-          return 'Three of your five key suppliers agree revised terms. The ones who said yes now need you to survive.';
+          out = 'Three of your five key suppliers agree revised terms. The ones who said yes now need you to survive.';
+        } else {
+          out = 'The suppliers listen politely and concede nothing. The ask itself has been noticed.';
         }
-        return 'The suppliers listen politely and concede nothing. The ask itself has been noticed.';
+        measure(s, 'conf');
+        return out;
       },
     },
     marketing: {
@@ -885,13 +1078,13 @@ const ENGINE = (() => {
     },
     pivot: {
       name: 'Initiate the pivot',
-      desc: 'Commit to the new trading model: smaller stores, own-brand focus, online fulfilment. £150k/week while active; completion transforms revenue.',
+      desc: 'Commit to the new trading model: smaller stores, own-brand focus, online fulfilment. £150k/week while active; completion transforms revenue. The chair calls it a plan; the bank calls it a risk.',
       available: s => !s.pivotUsed,
       apply(s, rng, exec, fx) {
-        s.pivotUsed = true;
-        s.pivotActive = true;
+        s.pivotUsed = true; s.pivotActive = true; s.programmeStarted = true;
         s.morale = clamp(s.morale + 6, 0, 100);
         s.creditorConfidence = clamp(s.creditorConfidence - 8, 0, 100);
+        stk(s, 'chair', 1, fx, 'a plan, at last');
         s.commitments.push({ id: 'pivot', name: 'Pivot programme', weeksLeft: Infinity });
         fx.push('Morale +6 (a direction, at last)', 'Creditor confidence −8 (creditors hate ambition)');
         return 'You announce the new model to the whole company at once. The room believes you. The bank does not, yet.';
@@ -899,33 +1092,56 @@ const ENGINE = (() => {
     },
     town_hall: {
       name: 'Hold a town hall',
-      desc: 'Face the whole company and take every question. Costs £20k in time and travel. Max 3 uses.',
+      desc: 'Face the whole company and take every question. Costs £20k. You hear the room — your morale reading refreshes. Max 3 uses.',
       available: s => s.townHallUses < 3,
       apply(s, rng, exec, fx) {
         s.townHallUses++;
         s.cash -= 20000;
         const gain = 9 * exec;
         s.morale = clamp(s.morale + gain, 0, 100);
-        fx.push('Cash −£20k', `Morale +${gain.toFixed(1)}`);
+        stk(s, 'union', 1, fx, 'straight answers in the open');
+        measure(s, 'morale');
+        fx.push('Cash −£20k', `Morale +${gain.toFixed(1)}`, 'Morale reading refreshed');
         return 'Ninety minutes of straight answers. People leave the hall walking faster than they came in.';
       },
     },
     bridge: {
       name: 'Seek bridge financing',
-      desc: 'Ask lenders for a £500k bridge. Asking signals distress; the odds track creditor confidence. Max 2 attempts.',
+      desc: 'Ask lenders for a bridge. Asking signals distress. Choose the terms: clean money at a dear price, or a cheaper facility with a covenant the bank will police. Max 2 attempts.',
       available: s => s.bridgeAttempts < 2,
-      apply(s, rng, exec, fx) {
+      apply(s, rng, exec, fx, params) {
+        const t = BRIDGE_TERMS[params.terms] || BRIDGE_TERMS.clean;
         s.bridgeAttempts++;
-        const p = Math.max(0.05, s.creditorConfidence / 100);
-        s.creditorConfidence = clamp(s.creditorConfidence - 10, 0, 100);
-        fx.push('Creditor confidence −10 (the ask)');
+        const p = Math.max(0.05, (s.creditorConfidence + t.pBonus) / 100);
+        s.creditorConfidence = clamp(s.creditorConfidence + t.ask, 0, 100);
+        fx.push(`Creditor confidence ${t.ask} (the ask)`);
+        let out;
         if (rng() < p) {
-          s.cash += 500000;
-          s.oneOffIn += 500000;
-          fx.push('Cash +£500k (bridge granted)');
-          return 'The bridge is granted at a price you elect not to read aloud. You have bought weeks, not months.';
+          s.cash += t.amount; s.oneOffIn += t.amount;
+          fx.push(`Cash +£${Math.round(t.amount / 1000)}k (${t.label})`);
+          if (t === BRIDGE_TERMS.covenant) {
+            s.covenant = true;
+            fx.push('Covenant live: any week worse than −£250k operating costs you with the bank');
+            out = 'The facility signs with a covenant stapled to it. Cheaper money, and a bank reading your weekly flash.';
+          } else {
+            out = 'The bridge is granted at a price you elect not to read aloud. You have bought weeks, not months.';
+          }
+        } else {
+          out = 'The lenders pass. Word of the ask travels faster than the term sheet would have.';
         }
-        return 'The lenders pass. Word of the ask travels faster than the term sheet would have.';
+        measure(s, 'conf');
+        return out;
+      },
+    },
+    soundings: {
+      name: 'Take soundings',
+      desc: 'Walk the floor and ring the credit desks. Costs £10k and an action slot; refreshes both your morale and creditor-confidence readings to the truth.',
+      available: () => true,
+      apply(s, rng, exec, fx) {
+        s.cash -= TUNE.soundingsCost;
+        measure(s, 'morale'); measure(s, 'conf');
+        fx.push('Cash −£10k', 'Both readings refreshed');
+        return 'Two days of listening instead of telling. You now know exactly where you stand — for now.';
       },
     },
     stop_pivot: {
@@ -936,21 +1152,31 @@ const ENGINE = (() => {
         s.pivotActive = false;
         s.commitments = s.commitments.filter(c => c.id !== 'pivot');
         s.morale = clamp(s.morale - 5, 0, 100);
+        stk(s, 'chair', -1, fx, 'the plan died in a memo');
         fx.push('Pivot abandoned', 'Morale −5');
         return 'You stop the programme. The people who believed in it heard you say it was the future.';
       },
     },
   };
 
-  /* ---------------- Game state ---------------- */
+  /* ================= GAME STATE ================= */
   function newGame(seed) {
     const rng = mulberry32(seed);
-    // Shuffle the 16-card deck without replacement ('quiet_week' is not in
-    // the deck; it exists only as the neutral card for runway projection)
     const deck = EVENTS.filter(e => e.id !== 'quiet_week');
     for (let i = deck.length - 1; i > 0; i--) {
       const j = Math.floor(rng() * (i + 1));
       [deck[i], deck[j]] = [deck[j], deck[i]];
+    }
+    // Week-varying asset offers: a mild seeded random walk around book value
+    const assetOffers = {};
+    for (const a of ASSETS) {
+      let m = 0.78 + rng() * 0.16;
+      const arr = [];
+      for (let w = 0; w < 12; w++) {
+        arr.push(Math.round(m * 100) / 100);
+        m = clamp(m + (rng() - 0.47) * 0.09, 0.68, 1.12);
+      }
+      assetOffers[a.id] = arr;
     }
     const s = {
       seed, week: 1, ended: null,
@@ -962,19 +1188,26 @@ const ENGINE = (() => {
       marketingBoost: 0,
       pivotProgress: 0,
       pivotActive: false, pivotUsed: false, pivotDone: false,
-      deepUsed: false, recentDeepCuts: false,
+      deepUsed: false, recentDeepCuts: false, programmeStarted: false,
       renegotiateAttempts: 0, townHallUses: 0, bridgeAttempts: 0,
+      covenant: false,
       assets: ASSETS.map(a => ({ ...a, sold: false })),
+      assetOffers,
       assetsSoldCount: 0,
       acquisitionUnlocked: false,
       acquisitionDeclinedWeek: 0,
       commitments: [],
       oneOffIn: 0,
+      stakeholders: { bank: { patience: 3 }, union: { patience: 3 }, chair: { patience: 3 } },
+      strikePending: false,
+      readings: { morale: { value: 55, week: 1 }, conf: { value: 40, week: 1 } },
       deckOrder: deck.map(e => e.id),
       eventIndex: 0,
       cashHistory: [TUNE.startCash],
       moraleHistory: [55],
       confHistory: [40],
+      readMoraleHistory: [55],
+      readConfHistory: [40],
       opFlowHistory: [],
       log: [],
     };
@@ -988,24 +1221,71 @@ const ENGINE = (() => {
     TUNE.debtBase + (TUNE.debtConfPivot - s.creditorConfidence) * TUNE.debtConfSlope,
     TUNE.debtMin, TUNE.debtMax);
   const weeklyRevenue = s =>
-    TUNE.baseRevenue * (s.revenueIndex + s.marketingBoost) * (0.85 + 0.003 * s.morale);
+    TUNE.baseRevenue * (s.revenueIndex + s.marketingBoost) * (0.85 + 0.003 * s.morale)
+    * (s.strikeActiveThisWeek ? 0.85 : 1);
 
-  function slotsAvailable(s) {
-    return 2 - s.commitments.length;
+  function slotsAvailable(s) { return 2 - s.commitments.length; }
+
+  /* ---- stakeholder weekly update (after flows, before endgame) ---- */
+  function updateStakeholders(s, report, opFlow) {
+    const notes = report.stakeholderNotes;
+    const h = s.opFlowHistory;
+    // bank
+    if (s.covenant && opFlow < TUNE.covenantFloor) {
+      s.creditorConfidence = clamp(s.creditorConfidence - 6, 0, 100);
+      stk(s, 'bank', -1, notes, 'covenant breached');
+      notes.push('Covenant breach: creditor confidence −6');
+    }
+    if (h.length >= 3 && h[h.length - 1] < h[h.length - 2] && h[h.length - 2] < h[h.length - 3])
+      stk(s, 'bank', -1, notes, 'two straight weeks of deterioration');
+    else if (trailingTrendPositive(s) && s.week % 2 === 0)
+      stk(s, 'bank', 1, notes, 'the trend is holding');
+    // union
+    if (s.morale < 32) stk(s, 'union', -1, notes, 'the floor is fraying');
+    // chair checkpoints
+    if (s.week === 4 && !s.programmeStarted)
+      stk(s, 'chair', -2, notes, 'week four and no programme on the table');
+    if (s.week === 8 && s.cash < 600000)
+      stk(s, 'chair', -1, notes, 'the runway is thin and the board knows it');
+    if (report.pivotComplete) stk(s, 'chair', 2, notes, 'the pivot delivered');
+    // zero triggers
+    const st = s.stakeholders;
+    if (st.bank.patience <= 0) {
+      st.bank.patience = 1;
+      s.creditorConfidence = clamp(s.creditorConfidence - 10, 0, 100);
+      notes.push('THE BANK MOVES: facilities reviewed, support withdrawn a notch. Creditor confidence −10.');
+    }
+    if (st.union.patience <= 0) {
+      st.union.patience = 2; // the ballot vents the pressure
+
+      s.strikePending = true;
+      s.morale = clamp(s.morale - 5, 0, 100);
+      notes.push('BALLOT CALLED: a one-day strike is on for next week. Morale −5; next week’s takings will suffer.');
+    }
+    if (st.chair.patience <= 0) {
+      st.chair.patience = 1;
+      s.creditorConfidence = clamp(s.creditorConfidence - 8, 0, 100);
+      s.morale = clamp(s.morale - 6, 0, 100);
+      notes.push('BOARDROOM ROW: the chair’s displeasure leaks. Creditor confidence −8, morale −6.');
+    }
   }
 
-  /* Resolve one week. chosen = [{id, params}] of player picks (may be fewer than free slots). */
-  function resolveWeek(game, chosen) {
+  /* ================= WEEK RESOLUTION ================= */
+  // chosen: [{id, params}]; eventChoice: index into this week's card choices.
+  function resolveWeek(game, chosen, eventChoice = 0) {
     const s = game.state, rng = game.rng;
     if (s.ended) return null;
     const exec = execQuality(s);
     const cashBefore = s.cash;
     const before = { cash: s.cash, morale: s.morale, conf: s.creditorConfidence, rev: s.revenueIndex, burn: s.baseBurn };
-    const report = { week: s.week, actions: [], event: null, flows: {}, deltas: {}, endgame: null };
+    const report = { week: s.week, actions: [], event: null, flows: {}, deltas: {}, endgame: null, stakeholderNotes: [] };
     s.oneOffIn = 0;
     s.recentDeepCuts = false;
+    s.strikeActiveThisWeek = s.strikePending;
+    s.strikePending = false;
+    if (s.strikeActiveThisWeek) report.stakeholderNotes.push('STRIKE DAY: pickets at nine stores. Takings −15% this week.');
 
-    // 1. Continuing commitments (consume slots automatically)
+    // 1. Continuing commitments
     for (const c of s.commitments.slice()) {
       if (c.id === 'deep_restructure') {
         c.weeksLeft--;
@@ -1017,7 +1297,6 @@ const ENGINE = (() => {
           report.actions.push({ id: 'deep_restructure', name: 'Deep restructuring (completes)', fx, narration });
         }
       }
-      // pivot handled in flows below; slot consumption is implicit
     }
 
     // 2. Player actions
@@ -1032,10 +1311,11 @@ const ENGINE = (() => {
       report.actions.push({ id: 'pass', name: 'No action taken', fx: [], narration: 'A week of meetings that could have been decisions. The building notices.' });
     }
 
-    // 3. Event modifiers
+    // 3. Event resolution — the chosen response
     const ev = eventById(s.currentEvent);
-    const evFx = ev.apply(s);
-    report.event = { id: ev.id, name: ev.name, fx: evFx };
+    const choice = ev.choices[Math.min(eventChoice, ev.choices.length - 1)] || ev.choices[0];
+    const evFx = choice.fx.call(choice, s, { rng, exec });
+    report.event = { id: ev.id, name: ev.name, choiceLabel: choice.label, narr: choice.narr, fx: evFx };
 
     // 4. Pivot progress + cost
     if (s.pivotActive) {
@@ -1060,9 +1340,6 @@ const ENGINE = (() => {
     report.flows.revenue = revenue;
     report.flows.burn = burn;
     report.flows.debtService = debt;
-    // Operating flow: total cash change minus one-off proceeds (asset sales,
-    // bridge) so fire sales can't fake a solvent trend. Includes revenue,
-    // burn, debt service, pivot cost, discretionary spend, event one-offs.
     const opFlow = (s.cash - cashBefore) - s.oneOffIn;
     report.flows.netOperating = opFlow;
     report.flows.oneOffIn = s.oneOffIn;
@@ -1081,40 +1358,44 @@ const ENGINE = (() => {
     s.creditorConfidence = clamp(s.creditorConfidence + drift, 0, 100);
     report.flows.confDrift = drift;
 
-    // 8. History + deltas
+    // 8. Stakeholders
+    updateStakeholders(s, report, opFlow);
+
+    // 9. Histories (true + readings-as-known)
     s.cashHistory.push(s.cash);
     s.moraleHistory.push(s.morale);
     s.confHistory.push(s.creditorConfidence);
+    s.readMoraleHistory.push(s.readings.morale.value);
+    s.readConfHistory.push(s.readings.conf.value);
     report.deltas = {
       cash: s.cash - before.cash, morale: s.morale - before.morale,
       conf: s.creditorConfidence - before.conf, rev: s.revenueIndex - before.rev,
       burn: s.baseBurn - before.burn,
     };
 
-    // 9. Endgame checks (in order)
+    // 10. Endgame checks (in order)
     if (s.cash < 0) {
       s.ended = { type: 'administration', week: s.week };
     } else if (!s.ended && s.creditorConfidence >= 70 && s.revenueIndex >= 1.05 &&
                (s.week >= 6 || s.acquisitionUnlocked) && s.acquisitionDeclinedWeek !== s.week) {
-      report.acquisitionOffer = true; // UI decides; engine trace auto-declines unless scripted
+      report.acquisitionOffer = true;
     }
     if (!s.ended && s.week >= TUNE.weeks) {
-      const h = s.opFlowHistory;
-      const trailing = h.slice(-3).reduce((a, b) => a + b, 0);
+      const trailing = s.opFlowHistory.slice(-3).reduce((a, b) => a + b, 0);
       s.ended = { type: trailing >= 0 ? 'solvency' : 'zombie', week: s.week };
     }
     report.endgame = s.ended;
 
     s.log.push({
-      week: s.week, event: ev.id,
+      week: s.week, event: ev.id, eventChoice: choice.label,
       actions: report.actions.map(a => a.id),
       cash: Math.round(s.cash), morale: Math.round(s.morale * 10) / 10,
       creditorConfidence: Math.round(s.creditorConfidence * 10) / 10,
       revenueIndex: Math.round(s.revenueIndex * 1000) / 1000,
       burn: Math.round(s.baseBurn), pivotProgress: Math.round(s.pivotProgress),
+      stakeholders: { bank: s.stakeholders.bank.patience, union: s.stakeholders.union.patience, chair: s.stakeholders.chair.patience },
     });
 
-    // Advance
     if (!s.ended) {
       s.week++;
       s.eventIndex++;
@@ -1131,7 +1412,7 @@ const ENGINE = (() => {
     game.state.acquisitionDeclinedWeek = game.state.week;
   }
 
-  /* ---------------- Scoring ---------------- */
+  /* ================= SCORING ================= */
   const END_MULT = { administration: 0, zombie: 0.6, solvency: 1.0, acquisition: 1.1 };
 
   function score(s) {
@@ -1142,28 +1423,23 @@ const ENGINE = (() => {
     return Math.round(base * mult * 10) / 10;
   }
 
-  // Thresholds set from §8 calibration traces: passive/fire-sale land in F,
-  // cut-everything zombie in D, adaptive zombie in C, solvency in B,
-  // strong solvency or acquisition in A.
+  // Thresholds set from §8 calibration traces (re-run after the
+  // dilemma/stakeholder/fog systems landed).
   const GRADES = [[58, 'A'], [44, 'B'], [30, 'C'], [16, 'D'], [-1, 'F']];
   function grade(sc) { for (const [t, g] of GRADES) if (sc >= t) return g; return 'F'; }
 
-  /* ---------------- Runway projection (for ghost overlay) ---------------- */
-  // Projects weeks of cash remaining if the player commits `chosen` this week
-  // then goes passive. Deterministic: events skipped, renegotiate/bridge use
-  // expected value. Returns fractional weeks, capped at 13.
+  /* ================= RUNWAY PROJECTION ================= */
   function projectRunway(game, chosen) {
     const s = JSON.parse(JSON.stringify(game.state));
-    const fakeRng = () => 2; // never succeeds a roll: conservative projection
+    const fakeRng = () => 2; // probability rolls never succeed: conservative
     const sim = { state: s, rng: fakeRng };
     let weeks = 0;
     for (let i = 0; i < 14; i++) {
-      if (s.ended) break; // survived the horizon (zombie/solvency), not a cash-out
-      // strip events: replace current event with the neutral quiet week
+      if (s.ended) break;
       s.currentEvent = 'quiet_week';
       s.deckOrder = s.deckOrder.map(() => 'quiet_week');
       const prevCash = s.cash;
-      resolveWeek(sim, i === 0 ? chosen : []);
+      resolveWeek(sim, i === 0 ? chosen : [], 0);
       if (s.cash < 0) {
         const flow = prevCash - s.cash;
         weeks += flow > 0 ? prevCash / flow : 0;
@@ -1174,7 +1450,7 @@ const ENGINE = (() => {
     return 13;
   }
 
-  /* ---------------- Trace harness (§8 calibration) ---------------- */
+  /* ================= TRACE HARNESS (§8) ================= */
   const STRATEGIES = {
     passive: () => [],
     sell_all(s) {
@@ -1185,7 +1461,7 @@ const ENGINE = (() => {
       const picks = [];
       let free = slotsAvailable(s);
       if (!s.deepUsed && free > 0) { picks.push({ id: 'deep_restructure' }); free--; }
-      while (free > 0) { picks.push({ id: 'shallow_cuts' }); free--; }
+      while (free > 0) { picks.push({ id: 'shallow_cuts', params: { depth: 'hard' } }); free--; }
       return picks;
     },
     balanced(s) {
@@ -1194,26 +1470,26 @@ const ENGINE = (() => {
       const push = id => { if (free > 0) { picks.push(typeof id === 'string' ? { id } : id); free--; } };
       if (s.week === 1) { push('town_hall'); push('shallow_cuts'); }
       else if (s.week === 2) { push('pivot'); push('shallow_cuts'); }
-      else if (s.week === 3) { push('deep_restructure'); }         // pivot holds a slot
+      else if (s.week === 3) { push('deep_restructure'); }
       else if (s.week === 4) { /* deep + pivot hold both slots */ }
-      else if (s.week === 5) { push('renegotiate'); }
+      else if (s.week === 5) { if (s.morale < 45 && s.townHallUses < 3) push('town_hall'); else push('renegotiate'); }
       else if (s.week === 6) { push({ id: 'sell_asset', params: { assetId: 'warehouse' } }); }
       else {
         if (s.cash < 250000 && s.bridgeAttempts < 2) push('bridge');
         if (s.cash < 200000 && s.assets.find(a => a.id === 'fleet' && !a.sold)) push({ id: 'sell_asset', params: { assetId: 'fleet' } });
         if (s.morale < 55 && s.townHallUses < 3) push('town_hall');
         if (s.renegotiateAttempts < 2 && s.creditorConfidence > 45) push('renegotiate');
-        // otherwise hold: let the new model trade and the flows speak
       }
       return picks;
     },
   };
 
-  function runGame(seed, strategyFn) {
+  function runGame(seed, strategyFn, eventChoiceFn) {
     const game = newGame(seed);
     while (!game.state.ended) {
       const picks = strategyFn(game.state);
-      const rep = resolveWeek(game, picks);
+      const evc = eventChoiceFn ? eventChoiceFn(game.state) : 0;
+      const rep = resolveWeek(game, picks, evc);
       if (rep && rep.acquisitionOffer && !game.state.ended) declineAcquisition(game);
     }
     return game.state;
@@ -1240,7 +1516,8 @@ const ENGINE = (() => {
   }
 
   return {
-    TUNE, ASSETS, EVENTS, ACTIONS, STRATEGIES,
+    TUNE, ASSETS, EVENTS, ACTIONS, STRATEGIES, STAKEHOLDER_DEFS,
+    CUT_DEPTHS, BRIDGE_TERMS,
     newGame, resolveWeek, acceptAcquisition, declineAcquisition,
     execQuality, debtService, weeklyRevenue, slotsAvailable,
     score, grade, GRADES, projectRunway, trace, runGame, eventById,
@@ -1261,6 +1538,7 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
   let game = null;
   let selection = [];        // [{id, params, label}]
   let hoverPick = null;
+  let selectedEventChoice = 0;
 
   /* ---------------- theme + style ---------------- */
   const root = document.documentElement;
@@ -1346,19 +1624,30 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
   }
 
   /* ---------------- briefing ---------------- */
+  // Adviser speaks from what the CEO can actually see: readings, not truth.
   function adviserLine(s) {
     const runwayWks = estRunway(s);
-    if (s.pivotActive && s.pivotProgress >= 70)
-      return '<b>Adviser:</b> The pivot is nearly trading. Do not run out of petrol a mile from the garage.';
+    const rMor = s.readings.morale, rConf = s.readings.conf;
+    const staleness = Math.min(s.week - rMor.week, s.week - rConf.week);
+    if (s.strikePending)
+      return '<b>Adviser:</b> The ballot passed. Pickets next week — takings will suffer. Decide what you want the cameras to see.';
     if (runwayWks < 3)
       return '<b>Adviser:</b> Under three weeks of cash. Nothing else on this page matters more.';
-    if (s.morale < 30)
-      return '<b>Adviser:</b> Your people have stopped believing this ends well. Execution quality is going with them.';
-    if (s.creditorConfidence < 25)
-      return '<b>Adviser:</b> Creditors are pricing you for failure — and their repayment demands prove it. Show them a trend.';
+    if (s.pivotActive && s.pivotProgress >= 70)
+      return '<b>Adviser:</b> The pivot is nearly trading. Do not run out of petrol a mile from the garage.';
+    if (s.week >= 3 && !s.programmeStarted)
+      return '<b>Adviser:</b> Margaret Hale keeps using the word "programme" in emails. The board wants surgery on the table, soon.';
+    if (rMor.value < 30)
+      return '<b>Adviser:</b> Your last read on the floor was grim — and execution quality goes wherever morale goes.';
+    if (rConf.value < 25)
+      return '<b>Adviser:</b> On your last soundings, creditors were pricing you for failure. The repayment schedule says they still are.';
+    if (Math.max(s.week - rMor.week, s.week - rConf.week) >= 3)
+      return `<b>Adviser:</b> You are flying on instruments last calibrated in week ${Math.min(rMor.week, rConf.week)}. Cheap to look; expensive to guess.`;
+    if (s.covenant)
+      return '<b>Adviser:</b> The covenant is live. One ugly week of operating flow and the bank’s patience goes with it.';
     if (s.week <= 2)
       return '<b>Adviser:</b> First moves set the story. Cheap signals now beat grand gestures later.';
-    if (s.creditorConfidence >= 65 && s.revenueIndex >= 1.0)
+    if (rConf.value >= 65 && s.revenueIndex >= 1.0)
       return '<b>Adviser:</b> You look investable. Decide whether you are building to keep or building to sell.';
     if (trailingPositive(s))
       return '<b>Adviser:</b> The trend is your ally now. Protect it; creditors are watching the slope, not the level.';
@@ -1377,16 +1666,43 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
   function renderWeek() {
     const s = game.state;
     const ev = ENGINE.eventById(s.currentEvent);
+    selectedEventChoice = 0;
     $('wk-indicator').textContent = `WK ${String(s.week).padStart(2, '0')} / 12 · SEED ${s.seed}`;
     $('event-name').textContent = ev.name;
     $('event-text').textContent = ev.text(s);
+    renderEventChoices(ev);
     $('adviser').innerHTML = adviserLine(s);
     renderGauges();
+    renderStakeholders();
     renderActions();
     renderRunway();
     $('commit-btn').textContent = `Run week ${s.week}`;
     $('report').hidden = true;
     $('action-col').querySelector('.commitbar').hidden = false;
+  }
+
+  function renderEventChoices(ev) {
+    const box = $('event-choices');
+    box.innerHTML = '';
+    ev.choices.forEach((c, i) => {
+      const b = document.createElement('button');
+      b.className = 'ev-choice';
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', String(i === selectedEventChoice));
+      b.textContent = c.label;
+      b.addEventListener('click', () => { selectedEventChoice = i; renderEventChoices(ev); });
+      box.appendChild(b);
+    });
+  }
+
+  function renderStakeholders() {
+    const st = game.state.stakeholders;
+    $('stakeholders').innerHTML = Object.entries(ENGINE.STAKEHOLDER_DEFS).map(([id, d]) => {
+      const p = st[id].patience;
+      const cls = p <= 1 ? 'danger' : p <= 2 ? 'warn' : 'ok';
+      return `<div class="stakeholder"><span class="who"><b>${d.name}</b><span>${d.role}</span></span>
+        <span class="pips ${cls}" role="img" aria-label="${d.role} patience ${p} of 5">${'●'.repeat(p)}${'○'.repeat(5 - p)}</span></div>`;
+    }).join('');
   }
 
   function renderGauges() {
@@ -1405,13 +1721,15 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
     g.push(gauge('', 'Net op flow', null,
       `<span class="val">${s.opFlowHistory.length ? fmtMoney(s.opFlowHistory[s.opFlowHistory.length - 1]) : '—'}</span>
        <span class="sub">last week</span>`));
-    g.push(gauge('', 'Morale', s.morale < 30 ? 'danger' : s.morale < 50 ? 'warn' : 'ok',
-      `<span class="val">${Math.round(s.morale)}<small>/100</small></span>
-       <div class="meter morale" aria-hidden="true"><i style="width:${s.morale}%"></i></div>
-       <span class="sub">exec quality ×${ENGINE.execQuality(s).toFixed(2)}</span>`));
-    g.push(gauge('', 'Creditor confidence', s.creditorConfidence < 25 ? 'danger' : s.creditorConfidence < 45 ? 'warn' : 'ok',
-      `<span class="val">${Math.round(s.creditorConfidence)}<small>/100</small></span>
-       <div class="meter conf" aria-hidden="true"><i style="width:${s.creditorConfidence}%"></i></div>`));
+    const rM = s.readings.morale, rC = s.readings.conf;
+    const asof = r => `<span class="asof${s.week - r.week >= 3 ? ' stale' : ''}">as of wk ${r.week}${s.week - r.week >= 3 ? ' — stale' : ''}</span>`;
+    g.push(gauge('', 'Morale (reported)', rM.value < 30 ? 'danger' : rM.value < 50 ? 'warn' : 'ok',
+      `<span class="val">${rM.value}<small>/100</small></span> ${asof(rM)}
+       <div class="meter morale" aria-hidden="true"><i style="width:${rM.value}%"></i></div>
+       <span class="sub">exec quality ≈ ×${(0.6 + 0.008 * rM.value).toFixed(2)}</span>`));
+    g.push(gauge('', 'Creditor conf. (reported)', rC.value < 25 ? 'danger' : rC.value < 45 ? 'warn' : 'ok',
+      `<span class="val">${rC.value}<small>/100</small></span> ${asof(rC)}
+       <div class="meter conf" aria-hidden="true"><i style="width:${rC.value}%"></i></div>`));
     if (s.pivotUsed) g.push(gauge('wide', s.pivotDone ? 'Pivot — complete' : s.pivotActive ? 'Pivot programme' : 'Pivot — abandoned', s.pivotDone ? 'ok' : s.pivotActive ? 'warn' : 'danger',
       `<span class="val">${Math.round(s.pivotProgress)}<small>%</small></span>
        <div class="meter pivot" aria-hidden="true"><i style="width:${s.pivotProgress}%"></i></div>
@@ -1426,27 +1744,43 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
   const pips = (left, max) => '●'.repeat(left) + '○'.repeat(max - left);
   function actionGroups(s) {
     const E = ENGINE.ACTIONS;
+    const rC = s.readings.conf.value; // player-facing odds use the reading
     const mk = (id, params, label, stat, desc, fx, avail = true, why = '') =>
       ({ id, params, label, stat, desc, fx, avail, why });
     const sellName = a => a.id === 'warehouse' ? 'Midlands warehouse' : a.name.toLowerCase();
-    const raise = s.assets.filter(a => !a.sold).map(a =>
-      mk('sell_asset', { assetId: a.id }, `Sell the ${sellName(a)}`,
-        `≈£${Math.round(a.value / 1000)}k${a.revMult ? ' · rev ×0.9' : ''}`,
-        `One-off disposal. Book value £${Math.round(a.value / 1000)}k; realised price depends on execution.${a.revMult ? ' Losing the flagship costs trade.' : ''}`,
-        `cash +~£${Math.round(a.value / 1000)}k · morale −3 · ${s.assetsSoldCount ? 'conf −4 (fire-sale signal)' : 'conf +2 (clean disposal)'}${a.revMult ? ' · revenue ×0.9' : ''}`));
-    raise.push(mk('bridge', null, 'Seek bridge financing',
-      `p ${Math.max(5, Math.round(s.creditorConfidence))}% · ${pips(2 - s.bridgeAttempts, 2)}`,
-      E.bridge.desc, '+£500k if granted · conf −10 on the ask',
-      s.bridgeAttempts < 2, 'The market has stopped taking the call.'));
+    const raise = s.assets.filter(a => !a.sold).map(a => {
+      const offer = s.assetOffers[a.id][s.week - 1];
+      return mk('sell_asset', { assetId: a.id }, `Sell the ${sellName(a)}`,
+        `offer £${Math.round(a.value * offer / 1000)}k${a.revMult ? ' · rev ×0.9' : ''}`,
+        `This week's market offer is ${Math.round(offer * 100)}% of £${Math.round(a.value / 1000)}k book. Offers move week to week — sell into strength.${a.revMult ? ' Losing the flagship costs trade.' : ''}`,
+        `cash +~£${Math.round(a.value * offer / 1000)}k · morale −3 · ${s.assetsSoldCount ? 'conf −4 (fire-sale signal)' : 'conf +2 (clean disposal)'}${a.revMult ? ' · revenue ×0.9' : ''}`);
+    });
+    const bridgeE = mk('bridge', null, 'Seek bridge financing',
+      `p ≈${Math.max(5, rC)}% · ${pips(2 - s.bridgeAttempts, 2)}`,
+      E.bridge.desc, 'granted or not, the ask costs confidence · choose terms below',
+      s.bridgeAttempts < 2, 'The market has stopped taking the call.');
+    bridgeE.paramKey = 'terms';
+    bridgeE.variants = [
+      { v: 'clean', label: 'Clean · +£450k', hint: 'conf −8 on ask, no strings' },
+      { v: 'covenant', label: 'Covenant · +£550k', hint: 'conf −5, better odds, bank polices your weekly flow' },
+    ];
+    raise.push(bridgeE);
+    const trimE = mk('shallow_cuts', null, 'Trim overheads', 'burn ×0.88–0.95', E.shallow_cuts.desc,
+      'choose depth below · harder cuts save more burn, cost more morale');
+    trimE.paramKey = 'depth';
+    trimE.variants = [
+      { v: 'light', label: 'Light · ×0.95', hint: 'morale −2 · conf +2' },
+      { v: 'standard', label: 'Standard · ×0.92', hint: 'morale −4 · conf +3' },
+      { v: 'hard', label: 'Hard · ×0.88', hint: 'morale −7 · conf +4' },
+    ];
     const cut = [
-      mk('shallow_cuts', null, 'Trim overheads', 'burn ×0.92', E.shallow_cuts.desc,
-        'burn ×0.92 · morale −4 · conf +3'),
+      trimE,
       mk('deep_restructure', null, 'Deep restructuring', 'burn ×0.75 · 2 wk', E.deep_restructure.desc,
-        'burn ×0.75 · morale −18 over 2 wks · conf +8 · revenue ×0.96 · holds a slot 2 wks',
+        'burn ×0.75 · morale −18 over 2 wks · conf +8 · chair +1, union −1 · holds a slot 2 wks',
         !s.deepUsed, 'Already done. There is no third layer of management to remove.'),
       mk('renegotiate', null, 'Renegotiate with suppliers',
-        `p ${Math.round((0.35 + 0.006 * s.creditorConfidence) * 100)}% · ${pips(2 - s.renegotiateAttempts, 2)}`,
-        E.renegotiate.desc, 'conf −6 on the ask · burn ×0.95 and conf +10 if it lands',
+        `p ≈${Math.round((0.35 + 0.006 * rC) * 100)}% · ${pips(2 - s.renegotiateAttempts, 2)}`,
+        E.renegotiate.desc, 'conf −6 on the ask · burn ×0.95, conf +10, bank +1 if it lands · refreshes conf reading',
         s.renegotiateAttempts < 2, 'No goodwill left for a third ask.'),
     ];
     const rebuild = [
@@ -1454,29 +1788,73 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
         'cash −£120k · morale +2 · revenue +6%, halves each week'),
       s.pivotActive
         ? mk('stop_pivot', null, 'Halt the pivot', 'frees slot', E.stop_pivot.desc,
-            'frees the slot and £150k/wk · morale −5 · progress abandoned')
+            'frees the slot and £150k/wk · morale −5 · chair −1 · progress abandoned')
         : mk('pivot', null, 'Initiate the pivot', '−£150k/wk', E.pivot.desc,
-            'cash −£150k/wk while active · morale +6 · conf −8 · completion: revenue ×1.4, conf +15',
+            'cash −£150k/wk while active · morale +6 · conf −8 · chair +1 · completion: revenue ×1.4, conf +15',
             !s.pivotUsed, s.pivotDone ? 'Complete. The new model is trading.' : 'Abandoned — there is no second launch.'),
       mk('town_hall', null, 'Hold a town hall', `mor +9 · ${pips(3 - s.townHallUses, 3)}`,
-        E.town_hall.desc, 'cash −£20k · morale +9 (scaled by execution quality)',
+        E.town_hall.desc, 'cash −£20k · morale +9 (scaled by execution) · union +1 · refreshes morale reading',
         s.townHallUses < 3, 'People have heard the speech. They are watching the actions now.'),
+    ];
+    const intel = [
+      mk('soundings', null, 'Take soundings', '−£10k · refresh both',
+        E.soundings.desc,
+        `cash −£10k · morale and creditor readings reset to truth (currently as of wk ${s.readings.morale.week} / wk ${s.readings.conf.week})`),
     ];
     return [
       { label: 'Raise cash', entries: raise },
       { label: 'Cut costs', entries: cut },
       { label: 'Rebuild the business', entries: rebuild },
+      { label: 'Intelligence', entries: intel },
     ];
   }
   const keyOf = p => p.id + (p.params ? ':' + p.params.assetId : '');
 
   const DETAIL_IDLE = 'Point at a control for its briefing. The runway strip above previews every choice before you commit.';
+  let detailTimer = null;
+  // A selected action with variants keeps the console pinned so its terms
+  // stay clickable (and keyboard-reachable) after the pointer moves on.
+  const pinnedVariantEntry = () => [...selection].reverse().find(p => p.variants) || null;
+  $('action-detail').addEventListener('mouseenter', () => clearTimeout(detailTimer));
+  $('action-detail').addEventListener('mouseleave', () => {
+    clearTimeout(detailTimer);
+    detailTimer = setTimeout(() => setDetail(pinnedVariantEntry()), 250);
+  });
+  function currentVariant(e) {
+    const sel = selection.find(p => keyOf(p) === keyOf(e));
+    const stored = sel && sel.params && sel.params[e.paramKey];
+    return stored || e.variants[Math.min(1, e.variants.length - 1)].v; // default: standard/clean
+  }
   function setDetail(e) {
     const d = $('action-detail');
     if (!e) { d.innerHTML = DETAIL_IDLE; return; }
-    d.innerHTML = `<span class="dn">${e.label}</span> — ${e.desc}
+    let html = `<span class="dn">${e.label}</span> — ${e.desc}
       <span class="dfx">${e.fx}</span>
       ${!e.avail && e.why ? `<span class="dwhy">Unavailable — ${e.why}</span>` : ''}`;
+    if (e.variants && e.avail) {
+      const cur = currentVariant(e);
+      html += `<span class="variants" role="group" aria-label="${e.label} terms">` +
+        e.variants.map(v =>
+          `<button class="variant" data-v="${v.v}" aria-pressed="${v.v === cur}" title="${v.hint}">${v.label}</button>`
+        ).join('') + '</span>';
+    }
+    d.innerHTML = html;
+    if (e.variants && e.avail) {
+      for (const b of d.querySelectorAll('.variant')) {
+        b.addEventListener('click', () => {
+          let sel = selection.find(p => keyOf(p) === keyOf(e));
+          if (!sel) {
+            if (selection.length >= ENGINE.slotsAvailable(game.state)) return;
+            sel = { ...e, params: {} };
+            selection.push(sel);
+          }
+          sel.params = { ...(sel.params || {}), [e.paramKey]: b.dataset.v };
+          renderActions();
+          setDetail(e);
+          updateGhost();
+        });
+      }
+    }
   }
 
   function renderActions() {
@@ -1493,7 +1871,7 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
         ` — ${s.commitments.length} slot${s.commitments.length > 1 ? 's' : ''} held.`;
     } else note.hidden = true;
     updateSlotsLine();
-    setDetail(null);
+    setDetail(pinnedVariantEntry());
     for (const grp of actionGroups(s)) {
       const g = document.createElement('div');
       g.className = 'agroup';
@@ -1510,8 +1888,14 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
           (selection.length >= free && !selection.some(p => keyOf(p) === keyOf(e)));
         b.innerHTML = `<span class="nm">${e.label}</span><span class="stat">${e.stat}</span>`;
         b.addEventListener('click', () => toggle(e, b));
-        const on = () => { hoverPick = e; setDetail(e); updateGhost(); };
-        const off = () => { hoverPick = null; setDetail(null); updateGhost(); };
+        const on = () => { clearTimeout(detailTimer); hoverPick = e; setDetail(e); updateGhost(); };
+        const off = () => {
+          hoverPick = null; updateGhost();
+          // Delay the clear so the pointer can travel into the briefing
+          // console (where variant buttons live) without wiping it.
+          clearTimeout(detailTimer);
+          detailTimer = setTimeout(() => setDetail(pinnedVariantEntry()), 250);
+        };
         b.addEventListener('mouseenter', on);
         b.addEventListener('mouseleave', off);
         b.addEventListener('focus', on);
@@ -1540,10 +1924,12 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
   $('commit-btn').addEventListener('click', () => {
     const s = game.state;
     const picks = selection.map(p => ({ id: p.id, params: p.params }));
-    const rep = ENGINE.resolveWeek(game, picks);
+    const rep = ENGINE.resolveWeek(game, picks, selectedEventChoice);
     selection = []; hoverPick = null;
+    for (const b of $('event-choices').querySelectorAll('button')) b.disabled = true;
     renderReport(rep);
     renderGauges();
+    renderStakeholders();
     renderRunway();
     $('charts').hidden = false;
     drawCharts();
@@ -1576,8 +1962,12 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
         <div class="narr">${a.narration}</div>
         ${a.fx.length ? `<div class="fx">${a.fx.join(' · ')}</div>` : ''}</div>`);
     const ev = ENGINE.eventById(rep.event.id);
-    parts.push(`<div class="rep-item ev"><div class="nm">${ev.name}</div>
+    parts.push(`<div class="rep-item ev"><div class="nm">${ev.name} — ${rep.event.choiceLabel}</div>
+      ${rep.event.narr ? `<div class="narr">${rep.event.narr}</div>` : ''}
       <div class="fx">${rep.event.fx.join(' · ')}</div></div>`);
+    if (rep.stakeholderNotes && rep.stakeholderNotes.length)
+      parts.push(`<div class="rep-item"><div class="nm">Stakeholders</div>
+        <div class="fx">${rep.stakeholderNotes.join('<br>')}</div></div>`);
     if (rep.pivotComplete)
       parts.push(`<div class="rep-item"><div class="nm">The pivot completes</div>
         <div class="narr">The new model is live in every remaining store. Revenue transforms; creditors take notice.</div>
@@ -1596,7 +1986,7 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
       ['Confidence Δ', `<span class="${dl.conf >= 0 ? 'delta-up' : 'delta-down'}">${fmtD(dl.conf)}</span>`],
     ].filter(Boolean).map(([k, v]) => `<span><b>${k}</b>${v}</span>`).join('');
     requestAnimationFrame(() => $('report-h').focus());
-    announce(`Week ${rep.week} resolved. Cash ${fmtMoney(s.cash)}, morale ${Math.round(s.morale)}, creditor confidence ${Math.round(s.creditorConfidence)}.`);
+    announce(`Week ${rep.week} resolved. Cash ${fmtMoney(s.cash)}. Morale reading ${s.readings.morale.value} as of week ${s.readings.morale.week}; creditor confidence reading ${s.readings.conf.value} as of week ${s.readings.conf.week}.`);
   }
 
   /* ---------------- acquisition ---------------- */
@@ -1625,8 +2015,8 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
   /* ---------------- charts ---------------- */
   const chartDefs = [
     { c: 'c-cash', r: 'r-cash', v: '--chart-cash', data: s => s.cashHistory.map(v => v / 1000), fmt: v => '£' + Math.round(v).toLocaleString('en-GB') + 'k', zero: true },
-    { c: 'c-morale', r: 'r-morale', v: '--chart-morale', data: s => s.moraleHistory, fmt: v => Math.round(v) + '/100', max: 100 },
-    { c: 'c-conf', r: 'r-conf', v: '--chart-conf', data: s => s.confHistory, fmt: v => Math.round(v) + '/100', max: 100 },
+    { c: 'c-morale', r: 'r-morale', v: '--chart-morale', data: s => s.readMoraleHistory, fmt: v => Math.round(v) + '/100', max: 100 },
+    { c: 'c-conf', r: 'r-conf', v: '--chart-conf', data: s => s.readConfHistory, fmt: v => Math.round(v) + '/100', max: 100 },
   ];
   let hoverIdx = null;
   function drawCharts() {
@@ -1749,7 +2139,9 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
       <span class="bar"><i style="width:${sc}%"></i></span><span>${sc}</span></div>`);
     $('scorelines').innerHTML = rows.join('');
     $('retry-btn').textContent = `Retry seed ${s.seed}`;
-    $('end-seed').textContent = `Seed ${s.seed} · grades: A ≥58 · B ≥44 · C ≥30 · D ≥16`;
+    $('end-seed').textContent = `Seed ${s.seed} · grades: A ≥58 · B ≥44 · C ≥30 · D ≥16 · ` +
+      `The books are opened: true morale ${Math.round(s.morale)} (your last reading said ${s.readings.morale.value}), ` +
+      `true creditor confidence ${Math.round(s.creditorConfidence)} (last reading ${s.readings.conf.value}).`;
     announce(`Game over. ${e.t}. Grade ${gr}, score ${sc}.`);
   }
   $('again-btn').addEventListener('click', () => {
