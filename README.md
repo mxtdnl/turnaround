@@ -4,7 +4,7 @@ Single-player weekly turnaround simulation: you are the incoming CEO of a failin
 mid-sized retailer with twelve weeks of cash. One standalone HTML file, no build
 step, no backend.
 
-**Play it:** open `turnaround-board.html` directly (`file://` works) or host it on
+**Play it:** open `index.html` directly (`file://` works) or host it on
 GitHub Pages.
 
 ## Debug / calibration surface
