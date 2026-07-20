@@ -58,6 +58,7 @@
 
 /* ================= BASE ================= */
 * { box-sizing:border-box; margin:0; }
+[hidden] { display:none !important; }
 html { color-scheme: light; }
 html[data-theme="dark"] { color-scheme: dark; }
 body {
@@ -220,11 +221,16 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
 .slots b { color:var(--accent); font-size:14px; }
 .commit-note { font-size:12.5px; color:var(--warn); font-family:var(--font-mono);
   margin-bottom:8px; }
-.actions { display:flex; flex-direction:column; gap:6px; }
+.actions { display:flex; flex-direction:column; gap:14px; }
+.agroup .g-label { font-family:var(--font-mono); font-size:10.5px; letter-spacing:.14em;
+  text-transform:uppercase; color:var(--ink-3); margin-bottom:6px;
+  display:flex; align-items:center; gap:8px; }
+.agroup .g-label::after { content:""; flex:1; border-top:1px solid var(--rule); }
+.agroup .tiles { display:grid; grid-template-columns:repeat(auto-fill,minmax(146px,1fr)); gap:6px; }
 .action {
-  display:grid; grid-template-columns:1fr auto; gap:2px 12px; text-align:left;
-  background:var(--surface); border:1px solid var(--rule); border-left:3px solid var(--rule-strong);
-  border-radius:var(--radius); padding:8px 12px;
+  text-align:left; background:var(--surface); border:1px solid var(--rule);
+  border-left:3px solid var(--rule-strong); border-radius:var(--radius);
+  padding:7px 10px 8px; display:flex; flex-direction:column; gap:2px; min-height:52px;
   transition:border-color var(--pace), background var(--pace), transform var(--pace) var(--spring);
 }
 .action:hover:not(:disabled) { border-color:var(--rule-strong); }
@@ -232,14 +238,24 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
   border-left-color:var(--accent); border-color:var(--accent);
   background:color-mix(in srgb, var(--accent) 9%, var(--surface));
 }
-[data-style="playful"] .action[aria-pressed="true"] { transform:scale(1.012); }
-.action:disabled { opacity:.45; cursor:not-allowed; }
-.action .nm { font-weight:700; font-size:14.5px; grid-column:1; grid-row:1; }
-.action .fx { grid-column:2; grid-row:1 / span 2; align-self:center; text-align:right;
-  font-family:var(--font-mono); font-size:11px; color:var(--ink-3); white-space:pre-line; }
-.action .ds { font-size:12.5px; color:var(--ink-2); grid-column:1; grid-row:2; }
+[data-style="playful"] .action[aria-pressed="true"] { transform:scale(1.02); }
+.action:disabled, .action[aria-disabled="true"] { opacity:.4; cursor:not-allowed; }
+.action[aria-disabled="true"]:hover { border-color:var(--rule); }
+.action .nm { font-weight:700; font-size:13.5px; line-height:1.25; }
+.action .stat { font-family:var(--font-mono); font-size:10.5px; color:var(--ink-3);
+  font-variant-numeric:tabular-nums; }
+.action[aria-pressed="true"] .stat { color:var(--ink-2); }
+.action-detail {
+  margin-top:14px; border:1px solid var(--rule); border-left:3px solid var(--accent);
+  background:var(--surface); border-radius:0 var(--radius-lg) var(--radius-lg) 0;
+  padding:10px 12px; min-height:82px; font-size:13.5px; color:var(--ink-2);
+}
+.action-detail .dn { font-weight:700; color:var(--ink); }
+.action-detail .dfx { display:block; font-family:var(--font-mono); font-size:11px;
+  color:var(--ink-3); margin-top:5px; }
+.action-detail .dwhy { display:block; font-family:var(--font-mono); font-size:11px;
+  color:var(--warn); margin-top:5px; }
 .commitbar { display:flex; gap:10px; align-items:center; margin-top:14px; }
-.commitbar .hint { font-size:12.5px; color:var(--ink-3); }
 
 /* report */
 .report { margin-top:26px; border-top:3px double var(--rule-strong); padding-top:12px; }
@@ -371,9 +387,9 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
         <div class="slots" id="slots-line"></div>
         <div class="commit-note" id="commit-note" hidden></div>
         <div class="actions" id="actions" role="group" aria-label="Weekly actions"></div>
+        <div class="action-detail" id="action-detail" aria-live="polite"></div>
         <div class="commitbar">
           <button class="btn-primary" id="commit-btn">Run week 1</button>
-          <span class="hint">Hover an action to preview its effect on the runway.</span>
         </div>
       </div>
     </div>
@@ -1239,34 +1255,62 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
     return `<div class="gauge ${cls}"><div class="lbl">${lamp ? `<span class="lamp ${lamp}"></span>` : ''}${lbl}</div>${body}</div>`;
   }
 
-  /* ---------------- actions ---------------- */
-  function actionEntries(s) {
+  /* ---------------- actions (instrument panel) ---------------- */
+  const pips = (left, max) => '●'.repeat(left) + '○'.repeat(max - left);
+  function actionGroups(s) {
     const E = ENGINE.ACTIONS;
-    const entries = [];
-    const add = (id, params, label, desc, fx, avail, why) =>
-      entries.push({ id, params, label, desc, fx, avail, why });
-    add('shallow_cuts', null, 'Trim overheads', E.shallow_cuts.desc, 'burn ×0.92\nmorale −4 · conf +3', true);
-    add('deep_restructure', null, 'Deep restructuring', E.deep_restructure.desc, 'burn ×0.75 · 2 wks\nmorale −18 · conf +8', !s.deepUsed, 'Already done');
+    const mk = (id, params, label, stat, desc, fx, avail = true, why = '') =>
+      ({ id, params, label, stat, desc, fx, avail, why });
     const sellName = a => a.id === 'warehouse' ? 'Midlands warehouse' : a.name.toLowerCase();
-    for (const a of s.assets) if (!a.sold)
-      add('sell_asset', { assetId: a.id }, `Sell the ${sellName(a)}`,
+    const raise = s.assets.filter(a => !a.sold).map(a =>
+      mk('sell_asset', { assetId: a.id }, `Sell the ${sellName(a)}`,
+        `≈£${Math.round(a.value / 1000)}k${a.revMult ? ' · rev ×0.9' : ''}`,
         `One-off disposal. Book value £${Math.round(a.value / 1000)}k; realised price depends on execution.${a.revMult ? ' Losing the flagship costs trade.' : ''}`,
-        `+~£${Math.round(a.value / 1000)}k\n${s.assetsSoldCount ? 'conf −4 (fire sale)' : 'conf +2'}`, true);
-    add('renegotiate', null, 'Renegotiate with suppliers', E.renegotiate.desc,
-      `p ≈ ${Math.round((0.35 + 0.006 * s.creditorConfidence) * 100)}%\nconf −6, +10 if it lands`,
-      s.renegotiateAttempts < 2, 'No goodwill left for a third ask');
-    add('marketing', null, 'Marketing push', E.marketing.desc, '−£120k\nrevenue +6%, fades', true);
-    if (s.pivotActive)
-      add('stop_pivot', null, 'Halt the pivot', E.stop_pivot.desc, 'frees slot\nmorale −5', true);
-    else
-      add('pivot', null, 'Initiate the pivot', E.pivot.desc, '−£150k/wk\nmorale +6 · conf −8', !s.pivotUsed, s.pivotDone ? 'Complete' : 'Abandoned — no second launch');
-    add('town_hall', null, 'Hold a town hall', E.town_hall.desc, `−£20k · morale +9\n${3 - s.townHallUses} left`, s.townHallUses < 3, 'People have heard the speech');
-    add('bridge', null, 'Seek bridge financing', E.bridge.desc,
-      `p ≈ ${Math.max(5, Math.round(s.creditorConfidence))}%\n+£500k or nothing · conf −10`,
-      s.bridgeAttempts < 2, 'The market has stopped taking the call');
-    return entries;
+        `cash +~£${Math.round(a.value / 1000)}k · morale −3 · ${s.assetsSoldCount ? 'conf −4 (fire-sale signal)' : 'conf +2 (clean disposal)'}${a.revMult ? ' · revenue ×0.9' : ''}`));
+    raise.push(mk('bridge', null, 'Seek bridge financing',
+      `p ${Math.max(5, Math.round(s.creditorConfidence))}% · ${pips(2 - s.bridgeAttempts, 2)}`,
+      E.bridge.desc, '+£500k if granted · conf −10 on the ask',
+      s.bridgeAttempts < 2, 'The market has stopped taking the call.'));
+    const cut = [
+      mk('shallow_cuts', null, 'Trim overheads', 'burn ×0.92', E.shallow_cuts.desc,
+        'burn ×0.92 · morale −4 · conf +3'),
+      mk('deep_restructure', null, 'Deep restructuring', 'burn ×0.75 · 2 wk', E.deep_restructure.desc,
+        'burn ×0.75 · morale −18 over 2 wks · conf +8 · revenue ×0.96 · holds a slot 2 wks',
+        !s.deepUsed, 'Already done. There is no third layer of management to remove.'),
+      mk('renegotiate', null, 'Renegotiate with suppliers',
+        `p ${Math.round((0.35 + 0.006 * s.creditorConfidence) * 100)}% · ${pips(2 - s.renegotiateAttempts, 2)}`,
+        E.renegotiate.desc, 'conf −6 on the ask · burn ×0.95 and conf +10 if it lands',
+        s.renegotiateAttempts < 2, 'No goodwill left for a third ask.'),
+    ];
+    const rebuild = [
+      mk('marketing', null, 'Marketing push', '−£120k · rev +6%', E.marketing.desc,
+        'cash −£120k · morale +2 · revenue +6%, halves each week'),
+      s.pivotActive
+        ? mk('stop_pivot', null, 'Halt the pivot', 'frees slot', E.stop_pivot.desc,
+            'frees the slot and £150k/wk · morale −5 · progress abandoned')
+        : mk('pivot', null, 'Initiate the pivot', '−£150k/wk', E.pivot.desc,
+            'cash −£150k/wk while active · morale +6 · conf −8 · completion: revenue ×1.4, conf +15',
+            !s.pivotUsed, s.pivotDone ? 'Complete. The new model is trading.' : 'Abandoned — there is no second launch.'),
+      mk('town_hall', null, 'Hold a town hall', `mor +9 · ${pips(3 - s.townHallUses, 3)}`,
+        E.town_hall.desc, 'cash −£20k · morale +9 (scaled by execution quality)',
+        s.townHallUses < 3, 'People have heard the speech. They are watching the actions now.'),
+    ];
+    return [
+      { label: 'Raise cash', entries: raise },
+      { label: 'Cut costs', entries: cut },
+      { label: 'Rebuild the business', entries: rebuild },
+    ];
   }
   const keyOf = p => p.id + (p.params ? ':' + p.params.assetId : '');
+
+  const DETAIL_IDLE = 'Point at a control for its briefing. The runway strip above previews every choice before you commit.';
+  function setDetail(e) {
+    const d = $('action-detail');
+    if (!e) { d.innerHTML = DETAIL_IDLE; return; }
+    d.innerHTML = `<span class="dn">${e.label}</span> — ${e.desc}
+      <span class="dfx">${e.fx}</span>
+      ${!e.avail && e.why ? `<span class="dwhy">Unavailable — ${e.why}</span>` : ''}`;
+  }
 
   function renderActions() {
     const s = game.state;
@@ -1282,22 +1326,37 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
         ` — ${s.commitments.length} slot${s.commitments.length > 1 ? 's' : ''} held.`;
     } else note.hidden = true;
     updateSlotsLine();
-    for (const e of actionEntries(s)) {
-      const b = document.createElement('button');
-      b.className = 'action';
-      b.setAttribute('aria-pressed', String(selection.some(p => keyOf(p) === keyOf(e))));
-      b.disabled = !e.avail || (free === 0) ||
-        (selection.length >= free && !selection.some(p => keyOf(p) === keyOf(e)));
-      b.innerHTML = `<span class="nm">${e.label}</span><span class="fx">${e.fx}</span><span class="ds">${!e.avail && e.why ? e.why : e.desc}</span>`;
-      b.addEventListener('click', () => toggle(e, b));
-      b.addEventListener('mouseenter', () => { hoverPick = e; updateGhost(); });
-      b.addEventListener('mouseleave', () => { hoverPick = null; updateGhost(); });
-      b.addEventListener('focus', () => { hoverPick = e; updateGhost(); });
-      b.addEventListener('blur', () => { hoverPick = null; updateGhost(); });
-      box.appendChild(b);
+    setDetail(null);
+    for (const grp of actionGroups(s)) {
+      const g = document.createElement('div');
+      g.className = 'agroup';
+      g.innerHTML = `<div class="g-label">${grp.label}</div>`;
+      const tiles = document.createElement('div');
+      tiles.className = 'tiles';
+      for (const e of grp.entries) {
+        const b = document.createElement('button');
+        b.className = 'action';
+        b.setAttribute('aria-pressed', String(selection.some(p => keyOf(p) === keyOf(e))));
+        // unavailable controls stay hoverable/focusable so the console can say why
+        if (!e.avail) b.setAttribute('aria-disabled', 'true');
+        b.disabled = free === 0 ||
+          (selection.length >= free && !selection.some(p => keyOf(p) === keyOf(e)));
+        b.innerHTML = `<span class="nm">${e.label}</span><span class="stat">${e.stat}</span>`;
+        b.addEventListener('click', () => toggle(e, b));
+        const on = () => { hoverPick = e; setDetail(e); updateGhost(); };
+        const off = () => { hoverPick = null; setDetail(null); updateGhost(); };
+        b.addEventListener('mouseenter', on);
+        b.addEventListener('mouseleave', off);
+        b.addEventListener('focus', on);
+        b.addEventListener('blur', off);
+        tiles.appendChild(b);
+      }
+      g.appendChild(tiles);
+      box.appendChild(g);
     }
   }
   function toggle(e) {
+    if (!e.avail) return;
     const i = selection.findIndex(p => keyOf(p) === keyOf(e));
     if (i >= 0) selection.splice(i, 1);
     else if (selection.length < ENGINE.slotsAvailable(game.state)) selection.push(e);
