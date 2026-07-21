@@ -329,21 +329,26 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
   color:var(--warn); margin-top:5px; }
 .commitbar { display:flex; gap:10px; align-items:center; margin-top:10px; }
 
-/* report */
-.report { margin-top:26px; border-top:3px double var(--rule-strong); padding-top:12px; }
-.report h3 { font-family:var(--font-display); text-transform:var(--case);
-  letter-spacing:var(--track); font-size:18px; margin-bottom:10px; }
+/* report modal */
+.report-dialog { max-width:560px; width:100%; max-height:86vh; display:flex;
+  flex-direction:column; border-top-color:var(--ok); }
+.report-dialog h3 { font-family:var(--font-display); text-transform:var(--case);
+  letter-spacing:var(--track); font-size:20px; margin-bottom:12px; }
+.report-scroll { overflow-y:auto; margin:0 -4px; padding:0 4px; }
 .rep-item { padding:8px 0; border-bottom:1px solid var(--rule); }
+.rep-item:first-child { padding-top:0; }
 .rep-item .nm { font-weight:700; font-size:14px; }
 .rep-item .narr { font-size:14px; color:var(--ink-2); margin-top:2px; }
 .rep-item .fx { font-family:var(--font-mono); font-size:11.5px; color:var(--ink-3); margin-top:3px; }
 .rep-item.ev .nm::before { content:"EVENT — "; color:var(--accent);
   font-family:var(--font-mono); font-size:11px; letter-spacing:.1em; }
-.flowline { display:flex; flex-wrap:wrap; gap:4px 18px; padding:10px 0;
+.flowline { display:flex; flex-wrap:wrap; gap:6px 18px; padding:12px 0 4px;
   font-family:var(--font-mono); font-size:12.5px; color:var(--ink-2); }
 .flowline b { font-weight:400; color:var(--ink-3); font-size:10.5px;
   text-transform:uppercase; letter-spacing:.08em; display:block; }
-.next-row { margin-top:14px; display:flex; gap:10px; }
+.next-row { margin-top:14px; padding-top:12px; border-top:1px solid var(--rule);
+  display:flex; gap:10px; }
+.next-row .btn-primary { flex:1; }
 
 /* charts */
 .charts { display:grid; grid-template-columns:repeat(3,1fr); gap:calc(var(--gap)*2);
@@ -509,16 +514,11 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
   .board { display:contents; }
   .board > .col-brief { grid-column:1; grid-row:1; }
   .board > .col-actions { grid-column:2; grid-row:1; }
-  #game .charts { grid-column:3; grid-row:1; display:flex; flex-direction:column;
-    gap:8px; margin-top:0; border-left:1px solid var(--rule-strong); padding-left:18px; }
+  #game .charts { grid-column:3; grid-row:1 / span 2; display:flex; flex-direction:column;
+    gap:14px; margin-top:0; border-left:1px solid var(--rule-strong); padding-left:18px;
+    align-self:stretch; }
   #game .charts[hidden] { display:none !important; }
-  #game .chart .cbox { height:80px; }
-  #game .report { grid-column:3; grid-row:2; border-left:1px solid var(--rule-strong);
-    padding-left:18px; border-top:none; margin-top:6px; padding-top:0; font-size:13.5px; }
-  #game .report h3 { font-size:15px; }
-  #game .rep-item .narr { font-size:13px; }
-  #game .flowline { font-size:11.5px; }
-  #game .next-row .btn-primary { width:100%; }
+  #game .chart .cbox { height:104px; }
 }
 </style>
 </head>
@@ -598,13 +598,6 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
       </div>
     </div>
 
-    <div class="report" id="report" hidden aria-live="polite">
-      <h3 id="report-h" tabindex="-1"></h3>
-      <div id="report-body"></div>
-      <div class="flowline" id="flowline"></div>
-      <div class="next-row"><button class="btn-primary" id="next-btn">Begin week 2</button></div>
-    </div>
-
     <div class="charts" id="charts" hidden>
       <div class="chart"><h4>Cash £k</h4><div class="cbox"><canvas id="c-cash"></canvas></div><div class="readout" id="r-cash"></div></div>
       <div class="chart"><h4>Morale — as reported</h4><div class="cbox"><canvas id="c-morale"></canvas></div><div class="readout" id="r-morale"></div></div>
@@ -628,6 +621,18 @@ button.ctl-btn[aria-pressed="true"] { background:var(--surface-2); }
     </div>
     <div class="seednote" id="end-seed"></div>
   </section>
+</div>
+
+<!-- weekly outcome report -->
+<div class="overlay" id="report-overlay" role="dialog" aria-modal="true" aria-labelledby="report-h">
+  <div class="dialog report-dialog">
+    <h3 id="report-h" tabindex="-1"></h3>
+    <div class="report-scroll">
+      <div id="report-body"></div>
+      <div class="flowline" id="flowline"></div>
+    </div>
+    <div class="next-row"><button class="btn-primary" id="next-btn">Begin week 2</button></div>
+  </div>
 </div>
 
 <!-- weekly event decision -->
@@ -1591,7 +1596,7 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
     game = ENGINE.newGame(seed);
     selection = []; hoverPick = null;
     show('game');
-    $('report').hidden = true;
+    closeReportModal();
     $('charts').hidden = false;
     buildRunway();
     renderWeek();
@@ -1699,7 +1704,7 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
     renderActions();
     renderRunway();
     $('commit-btn').textContent = `Run week ${s.week}`;
-    $('report').hidden = true;
+    closeReportModal();
     $('action-col').querySelector('.commitbar').hidden = false;
     openEventModal();
   }
@@ -1979,24 +1984,35 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
     for (const b of $('actions').querySelectorAll('button')) b.disabled = true;
     const ghost = $('runway-ghost'); ghost.classList.remove('on');
     $('runway-proj').textContent = '';
-    if (rep.acquisitionOffer && !s.ended) return showAcquisition();
-    afterReport(rep);
+    openReportModal(rep);
   });
 
-  function afterReport(rep) {
+  // The week's outcome surfaces as a modal, mirroring the decision modal:
+  // decision → act → outcome → next week.
+  function openReportModal(rep) {
     const s = game.state;
+    const offer = rep.acquisitionOffer && !s.ended;
     if (s.ended) {
       $('next-btn').textContent = 'See the verdict';
-      $('next-btn').onclick = () => showEnd();
+      $('next-btn').onclick = () => { closeReportModal(); showEnd(); };
+    } else if (offer) {
+      $('next-btn').textContent = 'An offer has arrived…';
+      $('next-btn').onclick = () => { closeReportModal(); showAcquisition(); };
     } else {
       $('next-btn').textContent = `Begin week ${s.week}`;
-      $('next-btn').onclick = () => { renderWeek(); announce(`Week ${s.week} of 12. Cash ${fmtMoney(s.cash)}.`); };
+      $('next-btn').onclick = () => {
+        closeReportModal();
+        renderWeek();
+        announce(`Week ${s.week} of 12. Cash ${fmtMoney(s.cash)}.`);
+      };
     }
+    $('report-overlay').classList.add('on');
+    requestAnimationFrame(() => $('report-h').focus());
   }
+  function closeReportModal() { $('report-overlay').classList.remove('on'); }
 
   function renderReport(rep) {
     const s = game.state;
-    $('report').hidden = false;
     $('report-h').textContent = `Week ${rep.week} — what happened`;
     const parts = [];
     for (const a of rep.actions)
@@ -2027,7 +2043,6 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
       ['Morale Δ', `<span class="${dl.morale >= 0 ? 'delta-up' : 'delta-down'}">${fmtD(dl.morale)}</span>`],
       ['Confidence Δ', `<span class="${dl.conf >= 0 ? 'delta-up' : 'delta-down'}">${fmtD(dl.conf)}</span>`],
     ].filter(Boolean).map(([k, v]) => `<span><b>${k}</b>${v}</span>`).join('');
-    requestAnimationFrame(() => $('report-h').focus());
     announce(`Week ${rep.week} resolved. Cash ${fmtMoney(s.cash)}. Morale reading ${s.readings.morale.value} as of week ${s.readings.morale.week}; creditor confidence reading ${s.readings.conf.value} as of week ${s.readings.conf.week}.`);
   }
 
@@ -2050,8 +2065,8 @@ if (typeof module !== 'undefined') module.exports = ENGINE;
   $('acq-decline').addEventListener('click', () => {
     $('acq-overlay').classList.remove('on');
     ENGINE.declineAcquisition(game);
-    afterReport({});
-    $('next-btn').focus();
+    renderWeek();
+    announce(`Offer declined. Week ${game.state.week} of 12. Cash ${fmtMoney(game.state.cash)}.`);
   });
 
   /* ---------------- charts ---------------- */
